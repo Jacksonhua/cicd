@@ -1,0 +1,92 @@
+# AGENTS.md
+
+自托管 CI/CD 平台（内部工具，MVP）。本文件是**设计契约**：仓库目前无代码，实现时不要偏离以下已确认的决策。
+
+## 技术栈
+
+- 后端：Java 17 + Spring Boot 3
+- 前端：React + Vite + Tailwind（独立目录，非 Thymeleaf）
+- 数据库：MySQL，复用外部已部署实例；连接串必须可配置，**不要绑死 localhost**
+- 目标机：Windows 上开发，最终部署 Linux。**禁止硬编码 `bash`、`/`、`\n` 换行**，所有外部命令、路径拼接、换行符走统一执行器封装（Windows `cmd`/PowerShell，Linux `bash`）
+
+## 流水线（固定 7 阶段，每阶段可开关）
+
+```
+1 拉代码 → 2 mvn 打包 → 3 打 tag → 4 构建镜像 → 5 推送镜像(可选)
+→ 6 准备部署目录 → 7 启动容器
+```
+
+顺序不可调换，两个原因：
+
+- **构建不掺配置**：配置渲染属于阶段 6，不在 `mvn package` 之前。`application-prod.yml` 走 Spring 外部化配置（`file:./config/`），不打进 jar。
+- **错误必须精确归因**到某一个阶段。阶段 6 失败不得影响已打好的 tag 和镜像。构建状态机要能回答"挂在哪一步、退出码多少"。
+
+## 版本号与 tag
+
+```
+tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
+作用域 = 项目 + pom 版本 + 当天，当天已有则 NN 自增
+```
+
+- 唯一性以 DB 为准（`(project_id, tag_name)` 唯一约束 + 当天最大值重试），**不要靠数 git tag 判断**
+- git tag、jar 名、镜像 tag 复用同一个版本号
+- 推 tag 是项目级开关，push 失败单独记为一步错误，不回滚镜像
+
+## 约定优于配置（核心原则）
+
+- DB 中 `null` = 使用约定，**绝不把默认值复制进数据库**，否则以后改约定对老项目失效
+- UI 上默认值显示为灰色 placeholder，留空即用约定
+- 必须有「解析预览」：展示最终命令、路径、compose、.env（敏感值打码）。没有它，约定就是黑箱
+
+默认约定：
+
+| 项 | 约定 |
+|---|---|
+| 分支 | `main`，不存在则 `master` |
+| 构建 | `mvn -B -DskipTests clean package`；多模块加 `-pl <module> -am` |
+| 产物 | `target/*.jar`，排除 `*-sources.jar`、`*.original` |
+| 镜像 | `{registry}/{project}:{tag}`，无 registry 则 `{project}:{tag}` |
+| Dockerfile | 仓库根 `Dockerfile`；平台覆盖时写入工作区同一位置 |
+| compose | 依次找 `docker-compose.yml` → `compose.yml` → `docker-compose.yaml` |
+| 部署 | `docker compose -p {project} up -d --remove-orphans` |
+| 环境 | 单环境，固定 `prod` |
+
+目录（`CICD_HOME`，默认 `./data`）：
+
+- `workspaces/{project}/{buildNo}/` 一次性，可删
+- `deploy/{project}/` 永久，人肉可读可接手（`compose` + `.env` + `config/` + 数据卷）
+- `logs/{project}/{buildNo}.log` 按策略保留
+- `repos/{project}/` 本地镜像仓库，增量 fetch
+
+硬规矩：**构建区可删，部署目录不能删。**
+
+## 配置生成（不要改动这个模型）
+
+一张变量表驱动全部输出。变量 key 统一**点号小写**（`spring.datasource.password`），渲染时转换：
+
+- `.env` / properties → `SPRING_DATASOURCE_PASSWORD`（依赖 Spring relaxed binding）
+- yml → 还原层级 `spring.datasource.password`
+
+一张表两种格式，不许要求用户填两套命名。
+
+输出落点是枚举，不是布尔：
+
+- `DEPLOY`（默认）：相对部署目录，如 `config/application-prod.yml`、`.env`
+- `BUILD`：相对构建工作区，如 `src/main/resources/...`
+
+生成 `.env` 时自动补 `SPRING_PROFILES_ACTIVE=prod`，否则 `application-prod.yml` 不会被加载。`.env`（compose 变量替换）与 `env_file`（注入容器环境）是两回事，别混。
+
+## 安全
+
+- **不做登录**：部署在 nginx 后，由前置统一认证负责
+- 因此 webhook 路径必须绕过该认证，靠自身 token / GitHub HMAC 验签 + 分支过滤 + 提交去重
+- 但 DB 里的 git 凭证、registry 密码、敏感变量必须 AES-GCM 加密存储，密钥来自配置或环境变量，**不要因为"内网"就明文**
+- 部署记录保存渲染后配置快照（敏感值脱敏），用于回溯
+
+## 日志
+
+构建输出写文件，**不要逐行 insert 进 MySQL**（mvn 输出上万行会拖垮库）。DB 只存日志路径和阶段元信息，SSE 从文件 tail 推送。
+
+## MVP 不做
+
+远程服务器部署、AI 生成 compose、多用户与角色、定时构建、插件式可编排步骤。当前只做本机 Docker + 固定阶段。
