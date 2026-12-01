@@ -19,7 +19,7 @@ public enum StageType { CLONE, BUILD, TAG, IMAGE, PUSH, PREPARE, DEPLOY }
 - 阶段返回 `FAILED` → 当前阶段 FAILED，其余保持 `PENDING` 并在构建结束时标 `SKIPPED`
 - 阶段返回 `WARNING` → 构建继续（目前只有 TAG 的"推送失败"用）
 - 取消 → 当前阶段 `CANCELLED`，构建 `CANCELLED`
-- 应用重启 → `RUNNING` 的构建置 `INTERRUPTED`
+- 应用重启 → `RUNNING` 的构建置 `INTERRUPTED`；`current_stage` 保留真实阶段名，运行中的那条 `build_stage` 记 `FAILED` + 消息 `INTERRUPTED: 应用重启`，`error_stage` 写该阶段。**不要**把字符串 `INTERRUPTED` 写进 `current_stage`（它不是 `StageType`）。
 
 ## 2. 阶段接口与上下文
 
@@ -45,6 +45,7 @@ public class BuildContext {
     private final long buildNo;
     private final Project project;
     private final ResolvedProjectSettings settings;
+    private final EffectiveSettings effective;   // 全局配置 + 项目设置合成（含 tagZone/home/并发与保留策略）
     private final String triggerBranch;
     private final String triggerCommit;
     private final BuildLog log;
@@ -60,8 +61,13 @@ public class BuildContext {
 
     private final Map<String, String> attributes = new HashMap<>();
     // 全部字段提供 getter/setter；attributes 提供 get/put
+    // 构造器固定为 8 参数：
+    // (long buildId, long buildNo, Project project, ResolvedProjectSettings settings,
+    //  EffectiveSettings effective, String triggerBranch, String triggerCommit, BuildLog log)
 }
 ```
+
+`EffectiveSettings` 字段固定为：`slug, branch, buildCommand, jarGlob, modulePath, dockerfilePath, composeFileName, imageRepo, tagPushEnabled, deployEnabled, envName, tagZone, home, maxConcurrentBuilds, logRetentionDays, workspaceRetention`，并提供 `workspace(long buildNo)`、`deployDir()`、`mirrorDir()`、`logFile(long buildNo)`、`today()`、`day()`。阶段实现只允许通过它取路径与时区，禁止自己拼 `CICD_HOME`。
 
 ## 3. 日志
 
@@ -95,8 +101,20 @@ GET  /api/builds/{id}/log                                                -> text
 POST /api/projects/{projectId}/deploys        {buildId}                  -> 202 DeployRecordResponse
 GET  /api/projects/{projectId}/deploys                                   -> List<DeployRecordResponse>
 POST /api/webhooks/{slug}/{token}                                        -> 200/401
+GET  /api/projects/{projectId}/webhook                                   -> {url, token, enabled}（受保护的展示端点）
 GET  /api/settings                                                       -> SettingsResponse
 PUT  /api/settings                                                       -> SettingsResponse
+```
+
+构建创建的入参形状固定：
+
+```java
+public record BuildRequest(String branch, String commit, Boolean tagPush) {}
+public enum TriggerType { MANUAL, WEBHOOK }
+
+// BuildService 必须同时提供这两个重载
+Build create(long projectId, BuildRequest request);                       // = MANUAL / "manual"
+Build create(long projectId, BuildRequest request, TriggerType type, String triggerBy);
 ```
 
 `BuildResponse` 字段固定为：
@@ -119,8 +137,9 @@ SSE 事件名固定：`log`（`{offset, lines[]}`）、`stage`（`{stage, status
 | `build`、`build_stage` | M3（V2 迁移） | M4/M5 只读写，不改结构 |
 | `deploy_record` | M3（V2 迁移） | M5 写入 |
 | `webhook_delivery` | M3（V2 迁移） | M6 写入 |
+| `settings` | M6（V3 迁移） | 单行表，存并发/保留天数/serverBaseUrl/tagTimezone |
 
-迁移文件只增不改：`V3__`、`V4__` 留给后续。
+迁移文件只增不改：M3 用 `V2__`，M6 用 `V3__`，`V4__` 起留给后续。
 
 ## 6. 错误码
 
@@ -135,6 +154,11 @@ SSE 事件名固定：`log`（`{offset, lines[]}`）、`stage`（`{stage, status
 | `WEBHOOK_BRANCH_IGNORED` | 200 | 分支不匹配，返回 `{"ignored":true}` |
 | `RENDER_FAILED` | 400 | 配置渲染失败（M1 已有） |
 | `INVALID_PATH` | 400 | 路径越界（M1 已有） |
+| `BUILD_LOG_NOT_FOUND` | 404 | 日志文件不存在 |
+| `BUILD_NOT_TAGGED` | 409 | 该构建没有本地 tag，无法重推 |
+| `BUILD_STAGE_NOT_FOUND` | 404 | 阶段不存在 |
+
+列表接口 `GET /api/builds` 返回 `Page<BuildResponse>`，列表项的 `stages` 一律为空数组，只有详情接口带阶段，避免 N+1。
 
 ## 7. 全局配置项
 
@@ -147,6 +171,8 @@ cicd:
   log-retention-days: ${CICD_LOG_RETENTION_DAYS:30}
   workspace-retention: ${CICD_WORKSPACE_RETENTION:5}
   server-base-url: ${CICD_SERVER_BASE_URL:}
+  pipeline:
+    allow-missing-stages: ${CICD_PIPELINE_ALLOW_MISSING_STAGES:false}
   tools:
     git: ${CICD_TOOLS_GIT:}
     mvn: ${CICD_TOOLS_MVN:}
