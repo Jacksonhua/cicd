@@ -90,3 +90,10 @@ tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
 ## MVP 不做
 
 远程服务器部署、AI 生成 compose、多用户与角色、定时构建、插件式可编排步骤。当前只做本机 Docker + 固定阶段。
+
+## 文档与计划
+
+- 设计稿：`docs/superpowers/specs/2026-12-01-cicd-platform-design.md`
+- 实施计划按里程碑拆分，必须按 M1→M7 顺序执行，每份独立可交付：
+  `2026-12-01-cicd-m1-foundation.md`、`m2-exec-git.md`、`m3-build-core.md`、`m4-image.md`、`m5-deploy.md`、`m6-webhook-ops.md`、`m7-frontend.md`（均在 `docs/superpowers/plans/`）
+- **跨计划接口以 `docs/superpowers/plans/_shared-contract.md` 为准**。要改枚举、`BuildContext`、`Stage` 签名、REST 字段或事件名，先改契约，再改计划与代码；不要在单个计划里单独改。
