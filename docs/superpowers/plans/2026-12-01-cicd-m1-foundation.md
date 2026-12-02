@@ -2237,6 +2237,39 @@ class ProjectSettingsResolverTest {
         assertThat(resolver.resolve(p, new RegistryView("registry.example.com", null)).imageRepo())
             .isEqualTo("registry.example.com/demo/shop-api");
     }
+
+    @Test
+    void blankValuesFallBackToConventions() {
+        Project p = minimal();
+        p.setDefaultBranch("  ");
+        p.setJarGlob("");
+        p.setBuildCommand("   ");
+        p.setModulePath(" ");
+        p.setComposePath("");
+        p.setDockerfilePath("  ");
+
+        ResolvedProjectSettings s = resolver.resolve(p, null);
+
+        assertThat(s.branch()).isEqualTo("main");
+        assertThat(s.jarGlob()).isEqualTo("target/*.jar");
+        assertThat(s.buildCommand())
+            .isEqualTo("mvn -B -DskipTests -Dfile.encoding=UTF-8 clean package");
+        assertThat(s.modulePath()).isNull();
+        assertThat(s.composeFileName()).isEqualTo("docker-compose.yml");
+        assertThat(s.dockerfilePath()).isEqualTo("Dockerfile");
+    }
+
+    @Test
+    void normalizesRegistryHost() {
+        Project p = minimal();
+
+        assertThat(resolver.resolve(p, new RegistryView("https://registry.example.com/", "team"))
+            .imageRepo())
+            .isEqualTo("registry.example.com/team/demo");
+        assertThat(resolver.resolve(p, new RegistryView("http://registry.example.com", null))
+            .imageRepo())
+            .isEqualTo("registry.example.com/demo/demo");
+    }
 }
 ```
 
@@ -2290,16 +2323,18 @@ public class ProjectSettingsResolver {
 
     public ResolvedProjectSettings resolve(Project p, RegistryView registry) {
         String imageName = orDefault(p.getImageName(), p.getSlug());
+        String modulePath = blankToNull(p.getModulePath());
         String imageRepo = registry == null
             ? imageName
-            : registry.host() + "/" + orDefault(registry.namespace(), p.getSlug()) + "/" + imageName;
+            : normalizeHost(registry.host()) + "/"
+                + orDefault(registry.namespace(), p.getSlug()) + "/" + imageName;
 
         return new ResolvedProjectSettings(
             p.getSlug(),
             orDefault(p.getDefaultBranch(), "main"),
-            buildCommand(p),
+            buildCommand(p, modulePath),
             orDefault(p.getJarGlob(), "target/*.jar"),
-            p.getModulePath(),
+            modulePath,
             orDefault(p.getDockerfilePath(), "Dockerfile"),
             orDefault(p.getComposePath(), "docker-compose.yml"),
             imageRepo,
@@ -2308,18 +2343,41 @@ public class ProjectSettingsResolver {
             orDefault(p.getEnvName(), "prod"));
     }
 
-    private String buildCommand(Project p) {
-        if (p.getBuildCommand() != null && !p.getBuildCommand().isBlank()) {
+    private String buildCommand(Project p, String modulePath) {
+        if (hasText(p.getBuildCommand())) {
             return p.getBuildCommand();
         }
-        String module = p.getModulePath() == null || p.getModulePath().isBlank()
-            ? ""
-            : " -pl " + p.getModulePath() + " -am";
+        String module = modulePath == null ? "" : " -pl " + modulePath + " -am";
         return "mvn -B -DskipTests -Dfile.encoding=UTF-8" + module + " clean package";
     }
 
+    /** registry 允许填 https://host/ 这种形式，拼镜像名前统一剥掉 scheme 和尾斜杠。 */
+    static String normalizeHost(String host) {
+        if (host == null) {
+            return null;
+        }
+        String value = host.trim();
+        if (value.startsWith("https://")) {
+            value = value.substring("https://".length());
+        } else if (value.startsWith("http://")) {
+            value = value.substring("http://".length());
+        }
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value;
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static String blankToNull(String value) {
+        return hasText(value) ? value : null;
+    }
+
     private static String orDefault(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
+        return hasText(value) ? value : fallback;
     }
 
     private static boolean orDefault(Boolean value, boolean fallback) {
@@ -2331,7 +2389,7 @@ public class ProjectSettingsResolver {
 - [ ] **Step 4: 运行确认通过**
 
 Run: `cd backend && ./mvnw -q test -Dtest=ProjectSettingsResolverTest`
-Expected: PASS（6 个用例）
+Expected: PASS（8 个用例）
 
 - [ ] **Step 5: Commit**
 
