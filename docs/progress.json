@@ -1,0 +1,70 @@
+{
+  "updated": "2026-12-02",
+  "currentMilestone": "M2",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "配置域",
+      "status": "done",
+      "tests": 103,
+      "summary": "项目、变量（加密）、四种配置渲染、解析预览、凭证与镜像仓库",
+      "tasks": [
+        { "id": 1, "name": "骨架与 H2 基座", "status": "done", "commits": ["89d2caa", "f0579f0"], "note": "prod 驱动继承、surefire 默认模式" },
+        { "id": 2, "name": "双份 DDL + 一致性守卫", "status": "done", "commits": ["6c4823a", "b842bb0", "3fc41b7"], "note": "守卫曾空转绿，已补非空断言与反向验证" },
+        { "id": 3, "name": "AES-GCM 加密与脱敏", "status": "done", "commits": ["95a5195", "606c146"], "note": "测试密钥 35→32 字节，严格校验" },
+        { "id": 4, "name": "统一错误契约", "status": "done", "commits": ["b078ded", "2d1576c", "0f44d0c", "fbe4a9f"], "note": "框架 4xx 全家族映射，500 不泄漏；4 轮" },
+        { "id": 5, "name": "slug 与路径防护", "status": "done", "commits": ["9b79403", "64e7211"], "note": "code point 截断、跨平台绝对路径" },
+        { "id": 6, "name": "项目 CRUD", "status": "done", "commits": ["240e94c", "6f0dd3a"], "note": "slug 去重、引用校验、测试清库前移" },
+        { "id": 7, "name": "约定解析器", "status": "done", "commits": ["aa4986b", "b3d21a0"], "note": "空白统一为 null，registry host 规范化" },
+        { "id": 8, "name": "变量表", "status": "done", "commits": ["4a136bb", "2a2042d"], "note": "拒绝 ******** 回传，列表不解密敏感值" },
+        { "id": 9, "name": "四种渲染器", "status": "done", "commits": ["1422eea", "e1fd74f"], "note": "$ 转义、properties 首空格、yml 层级冲突" },
+        { "id": 10, "name": "配置输出 CRUD", "status": "done", "commits": ["5a0b7dc", "e50a1bc"], "note": "重名 409，CUSTOM 模板单向清空" },
+        { "id": 11, "name": "解析预览", "status": "done", "commits": ["9bec97b", "02db88b"], "note": "掩码先于渲染；脱敏值按格式带引号" },
+        { "id": 12, "name": "凭证与镜像仓库", "status": "done", "commits": ["d427d79", "49a838b"], "note": "secret_enc 改 TEXT（RSA-2048 装不下）；409 冲突" },
+        { "id": 13, "name": "回归与 demo", "status": "done", "commits": ["c99069b", "c4f79f4", "5f83aa7"], "note": "103 测试；H2 与 MySQL 双路径实跑" }
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "执行层与 Git",
+      "status": "next",
+      "taskCount": 7,
+      "summary": "进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送"
+    },
+    {
+      "id": "M3",
+      "name": "构建内核",
+      "status": "planned",
+      "taskCount": 10,
+      "summary": "构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段"
+    },
+    {
+      "id": "M4",
+      "name": "镜像阶段",
+      "status": "planned",
+      "taskCount": 6,
+      "summary": "Dockerfile 物化、docker build、login/push（stub 测试）"
+    },
+    {
+      "id": "M5",
+      "name": "部署阶段",
+      "status": "planned",
+      "taskCount": 7,
+      "summary": "配置落盘、compose 校验与启动、部署记录与历史镜像重部署"
+    },
+    {
+      "id": "M6",
+      "name": "Webhook 与运维",
+      "status": "planned",
+      "taskCount": 7,
+      "summary": "签名验签、投递去重、重推 tag、清理策略、全局设置"
+    },
+    {
+      "id": "M7",
+      "name": "前端与交付",
+      "status": "planned",
+      "taskCount": 8,
+      "summary": "React 控制台、SSE 日志、单 jar 发布与 nginx"
+    }
+  ]
+}

@@ -3,6 +3,14 @@
 自托管 Java/Maven CI/CD 平台。设计见 `docs/superpowers/specs/2026-12-01-cicd-platform-design.md`，
 契约见 `AGENTS.md`。
 
+## 当前进度
+
+**M1 配置域已完成（13/13，103 个测试）**，总进度 13/58。
+
+- 进展看板：`docs/progress.html`（打开即看）或 `docs/PROGRESS.md`
+- 单一数据源：`docs/progress.json`，改完运行 `scripts/build-progress.ps1` 重新生成两个视图
+- 端到端走查：`docs/demo/m1-walkthrough.md`
+
 ## 本地启动
 
 1. 生成密钥（32 字节 base64），设为 `CICD_SECRET_KEY`

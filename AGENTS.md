@@ -100,6 +100,18 @@ tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
 - **跨计划接口以 `docs/superpowers/plans/_shared-contract.md` 为准**。要改枚举、`BuildContext`、`Stage` 签名、REST 字段或事件名，先改契约，再改计划与代码；不要在单个计划里单独改。
 - **前端视觉以 `docs/mockups/preview.html` 为准**（四屏已定稿，截图在 `docs/mockups/shots/`）。主题为浅色纸感 + 深色日志面板，唯一强调色是氧化橙 `#C2410C`；不要引入渐变、圆角卡片堆叠或第二强调色。
 
+## 进度记录（强制）
+
+每完成一个任务，必须按顺序做三件事，并在同一个提交里落地：
+
+1. 修改 `docs/progress.json`：把该任务 `status` 置 `done`，补上提交 hash 与一行备注；更新顶层的 `updated` 与 `currentMilestone`
+2. 运行 `powershell -ExecutionPolicy Bypass -File scripts/build-progress.ps1`，重新生成 `docs/PROGRESS.md` 与 `docs/progress.html`
+3. 提交这三个文件（`docs/progress.json`、`docs/PROGRESS.md`、`docs/progress.html`）
+
+不要手改 `docs/PROGRESS.md` 或 `docs/progress.html`（它们由脚本生成）。不要只更新 `.superpowers/` 下的临时账本——那是协调者的恢复用草稿，被 gitignore，团队与后续会话看不到。
+
+里程碑完成时，额外更新 `docs/progress.json` 里该里程碑的 `status`，并跑一次脚本。
+
 ## 命令
 
 - 全量测试：`cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
