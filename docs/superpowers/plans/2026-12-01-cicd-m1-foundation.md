@@ -550,7 +550,7 @@ CREATE TABLE config_output (
 CREATE TABLE tag_sequence (
     project_id  BIGINT       NOT NULL,
     pom_version VARCHAR(100) NOT NULL,
-    seq_day     CHAR(6)      NOT NULL,
+    seq_day     VARCHAR(6)   NOT NULL,
     last_seq    INT          NOT NULL,
     PRIMARY KEY (project_id, pom_version, seq_day),
     CONSTRAINT fk_tag_sequence_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
@@ -640,7 +640,7 @@ CREATE TABLE config_output (
 CREATE TABLE tag_sequence (
     project_id  BIGINT       NOT NULL,
     pom_version VARCHAR(100) NOT NULL,
-    seq_day     CHAR(6)      NOT NULL,
+    seq_day     VARCHAR(6)   NOT NULL,
     last_seq    INT          NOT NULL,
     PRIMARY KEY (project_id, pom_version, seq_day),
     CONSTRAINT fk_tag_sequence_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
@@ -2743,9 +2743,13 @@ public class VariableService {
             throw ApiException.badRequest("INVALID_VARIABLE_KEY",
                 "变量 key 只能是小写点号命名，例如 spring.datasource.password");
         }
-        if (Boolean.TRUE.equals(request.isSecret()) && Masker.MASK.equals(request.value())) {
+        if (Masker.MASK.equals(request.value())) {
             throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED",
-                "敏感值不能传脱敏占位符，请重新输入");
+                "变量值不能是脱敏占位符，请重新输入");
+        }
+        if (Boolean.TRUE.equals(request.isSecret())
+            && (request.value() == null || request.value().isBlank())) {
+            throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED", "敏感值不能为空");
         }
         ProjectVariable variable = repository.findByProjectIdAndKey(projectId, request.key())
             .orElseGet(() -> {
@@ -2925,6 +2929,15 @@ class EnvRendererTest {
 
         // compose 对双引号内的 $ 同样做插值，必须输出 $$
         assertThat(out).isEqualTo("DB_PASSWORD=\"p@ss$$word\"\n");
+    }
+
+    @Test
+    void escapesNewlinesSoOneValueStaysOneLine() {
+        String out = renderer.render(null, List.of(
+            new RenderedVariable("app.cert", "line1\nline2", false)));
+
+        // 多行值必须压成一行，否则 compose 会把 line2 当成新的键
+        assertThat(out).isEqualTo("APP_CERT=\"line1\\nline2\"\n");
     }
 
     @Test
@@ -3177,9 +3190,13 @@ public class EnvRenderer implements ConfigRenderer {
             return value;
         }
         // compose 会解析 .env 里的 $ 做二次插值，必须写成 $$；双引号内同样生效
+        // 换行必须转义成字面 \n，否则 compose 会把下一行当成新的 KEY=VALUE
         return "\"" + value.replace("\\", "\\\\")
             .replace("\"", "\\\"")
-            .replace("$", "$$") + "\"";
+            .replace("$", "$$")
+            .replace("\r\n", "\\n")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r") + "\"";
     }
 }
 ```
