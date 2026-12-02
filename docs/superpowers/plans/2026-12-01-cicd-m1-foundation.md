@@ -2523,6 +2523,41 @@ class VariableControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void upsertResponseDoesNotLeakSecret() throws Exception {
+        long id = createProject("Var Echo");
+
+        mvc.perform(post("/api/projects/" + id + "/variables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"key":"db.password","value":"super-secret","isSecret":true}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .content().string(org.hamcrest.Matchers.not(
+                    org.hamcrest.Matchers.containsString("super-secret"))));
+    }
+
+    @Test
+    void returns404ForMissingProject() throws Exception {
+        mvc.perform(get("/api/projects/999/variables"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("PROJECT_NOT_FOUND"));
+    }
+
+    @Test
+    void rejectsMaskedPlaceholderAsSecretValue() throws Exception {
+        long id = createProject("Var Placeholder");
+
+        mvc.perform(post("/api/projects/" + id + "/variables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"key":"db.password","value":"********","isSecret":true}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("SECRET_PLACEHOLDER_REJECTED"));
+    }
+
+    @Test
     void rejectsInvalidKey() throws Exception {
         long id = createProject("Var BadKey");
 
@@ -2651,7 +2686,7 @@ public record VariableResponse(String key, String value, boolean isSecret,
             v.getKey(),
             secret ? null : plainValue,
             secret,
-            plainValue != null,
+            v.getValueEnc() != null && !v.getValueEnc().isBlank(),
             v.getRemark());
     }
 }
@@ -2663,6 +2698,7 @@ public record VariableResponse(String key, String value, boolean isSecret,
 package com.local.cicd.variable;
 
 import com.local.cicd.common.ApiException;
+import com.local.cicd.common.Masker;
 import com.local.cicd.common.SecretCipher;
 import com.local.cicd.project.ProjectService;
 import com.local.cicd.variable.dto.VariableRequest;
@@ -2694,7 +2730,9 @@ public class VariableService {
     public List<VariableResponse> list(long projectId) {
         projectService.get(projectId);
         return repository.findByProjectIdOrderByKeyAsc(projectId).stream()
-            .map(v -> VariableResponse.of(v, cipher.decrypt(v.getValueEnc())))
+            // 敏感值不需要解密：hasValue 只看有没有密文
+            .map(v -> VariableResponse.of(v,
+                Boolean.TRUE.equals(v.getIsSecret()) ? null : cipher.decrypt(v.getValueEnc())))
             .toList();
     }
 
@@ -2704,6 +2742,10 @@ public class VariableService {
         if (!KEY_PATTERN.matcher(request.key()).matches()) {
             throw ApiException.badRequest("INVALID_VARIABLE_KEY",
                 "变量 key 只能是小写点号命名，例如 spring.datasource.password");
+        }
+        if (Boolean.TRUE.equals(request.isSecret()) && Masker.MASK.equals(request.value())) {
+            throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED",
+                "敏感值不能传脱敏占位符，请重新输入");
         }
         ProjectVariable variable = repository.findByProjectIdAndKey(projectId, request.key())
             .orElseGet(() -> {
