@@ -105,8 +105,10 @@ config_output(id, project_id, name, format(ENV|PROPERTIES|YML|CUSTOM),
 `format != CUSTOM` 时 `template` 必须为空（内容由变量表生成）；`CUSTOM` 必须有 `template`，支持 `{{key}}`。
 
 ```
-tag_sequence(project_id, pom_version, day, last_seq)   PK(project_id, pom_version, day)
+tag_sequence(project_id, pom_version, seq_day, last_seq)   PK(project_id, pom_version, seq_day)
 ```
+
+`seq_day` 而不是 `day`：`DAY` 是 H2/MySQL 的保留关键字，改名避免两套方言各自加引号。语义不变，仍是 `yyMMdd`。
 
 ### 4.2 运行类
 

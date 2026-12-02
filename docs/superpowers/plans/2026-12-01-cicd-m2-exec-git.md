@@ -44,7 +44,10 @@ backend/src/main/java/com/local/cicd/
     PomVersionReader.java       pom 解析（父链、properties 插值）
     PomVersionException.java
     TagNameGenerator.java       v{pom}-{yyMMdd}-{NN}
-    TagSequenceStore.java       JDBC 原子自增
+    TagSequenceStore.java       按项目+版本+当天自增序号（JPA 悲观锁）
+    TagSequence.java            序号实体
+    TagSequenceId.java          复合主键
+    TagSequenceRepository.java  带 PESSIMISTIC_WRITE 查询
     GitService.java             mirror / clone / tag / push
   pipeline/
     ReleaseTagWorkflow.java     M2 验收用的组合工作流
@@ -803,6 +806,9 @@ git commit -m "feat: pom 版本解析（父链继承与 properties 插值）"
 
 **Files:**
 - Create: `backend/src/main/java/com/local/cicd/git/TagNameGenerator.java`
+- Create: `backend/src/main/java/com/local/cicd/git/TagSequenceId.java`
+- Create: `backend/src/main/java/com/local/cicd/git/TagSequence.java`
+- Create: `backend/src/main/java/com/local/cicd/git/TagSequenceRepository.java`
 - Create: `backend/src/main/java/com/local/cicd/git/TagSequenceStore.java`
 - Test: `backend/src/test/java/com/local/cicd/git/TagNameGeneratorTest.java`
 - Test: `backend/src/test/java/com/local/cicd/git/TagSequenceStoreIT.java`
@@ -926,43 +932,117 @@ public final class TagNameGenerator {
 ```java
 package com.local.cicd.git;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import java.io.Serializable;
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Embeddable
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode
+public class TagSequenceId implements Serializable {
+
+    @Column(name = "project_id")
+    private Long projectId;
+
+    @Column(name = "pom_version")
+    private String pomVersion;
+
+    @Column(name = "seq_day")
+    private String seqDay;
+}
+```
+
+```java
+package com.local.cicd.git;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "tag_sequence")
+@Getter
+@Setter
+@NoArgsConstructor
+public class TagSequence {
+
+    @EmbeddedId
+    private TagSequenceId id;
+
+    @Column(name = "last_seq", nullable = false)
+    private int lastSeq;
+}
+```
+
+```java
+package com.local.cicd.git;
+
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface TagSequenceRepository extends JpaRepository<TagSequence, TagSequenceId> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from TagSequence t where t.id = :id")
+    Optional<TagSequence> findForUpdate(@Param("id") TagSequenceId id);
+}
+```
+
+```java
+package com.local.cicd.git;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class TagSequenceStore {
 
-    private static final String BUMP = """
-        INSERT INTO tag_sequence (project_id, pom_version, day, last_seq)
-        VALUES (?, ?, ?, 1)
-        ON DUPLICATE KEY UPDATE last_seq = last_seq + 1
-        """;
+    private final TagSequenceRepository repository;
 
-    private static final String CURRENT = """
-        SELECT last_seq FROM tag_sequence
-        WHERE project_id = ? AND pom_version = ? AND day = ?
-        """;
-
-    private final JdbcTemplate jdbc;
-
-    public TagSequenceStore(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public TagSequenceStore(TagSequenceRepository repository) {
+        this.repository = repository;
     }
 
     @Transactional
     public int nextSeq(long projectId, String pomVersion, String day) {
-        jdbc.update(BUMP, projectId, pomVersion, day);
-        Integer seq = jdbc.queryForObject(CURRENT, Integer.class, projectId, pomVersion, day);
-        if (seq == null) {
-            throw new IllegalStateException("tag 序号自增失败: " + projectId + "/" + pomVersion + "/" + day);
-        }
-        return seq;
+        TagSequenceId id = new TagSequenceId(projectId, pomVersion, day);
+        return repository.findForUpdate(id)
+            .map(existing -> {
+                int next = existing.getLastSeq() + 1;
+                existing.setLastSeq(next);
+                return next;
+            })
+            .orElseGet(() -> {
+                TagSequence created = new TagSequence();
+                created.setId(id);
+                created.setLastSeq(1);
+                repository.saveAndFlush(created);
+                return 1;
+            });
     }
 }
 ```
 
-`ON DUPLICATE KEY UPDATE` 在 MySQL 里对同一主键行加行锁直到事务提交，因此并发触发也不会撞号；`(project_id, tag_name)` 唯一约束由 M3 的 `build` 表兜底。
+用 JPA 而不是 MySQL 原生 `ON DUPLICATE KEY UPDATE`，原因是开发/测试用 H2，原生语法不可移植。并发安全性靠两点：`PESSIMISTIC_WRITE` 锁住已有行；首次插入撞主键时由 `(project_id, tag_name)` 唯一约束兜底。同一项目的并发构建本来就被 `BuildDispatcher` 的单项目互斥挡住，所以这里不需要额外的重试循环。
 
 - [ ] **Step 4: 运行确认通过**
 

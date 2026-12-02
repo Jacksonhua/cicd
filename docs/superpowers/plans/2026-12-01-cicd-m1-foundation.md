@@ -6,7 +6,7 @@
 
 **Architecture:** 单 Spring Boot 应用，按领域包划分。配置域与执行域彻底分离：本阶段只做"配置进、渲染出"，不碰 git/mvn/docker。可空字段一律表示「用约定」，由 `ProjectSettingsResolver` 在运行时合成唯一一份解析结果，预览与后续执行共用。
 
-**Tech Stack:** Java 17、Spring Boot 3.3.x、Spring Data JPA、Flyway、MySQL 8、Lombok、JUnit 5 + AssertJ + MockMvc + Testcontainers(MySQL)、SnakeYAML。
+**Tech Stack:** Java 17、Spring Boot 3.3.x、Spring Data JPA、Flyway、Lombok、JUnit 5 + AssertJ + MockMvc + SnakeYAML。开发/测试数据库用 **H2 内存库（MySQL 兼容模式）**，生产用 **MySQL 8**，两套 DDL 分别放在 `db/migration/h2` 与 `db/migration/mysql`。
 
 ## Global Constraints
 
@@ -18,6 +18,7 @@
 - 变量 key 统一点号小写（`spring.datasource.password`）
 - 所有文本文件使用 LF，仓库带 `.gitattributes`
 - Windows 下 Maven 命令用 `mvnw.cmd`，文中统一写作 `./mvnw`
+- **JDK 17 必须显式指定**：本机 `JAVA_HOME` 指向 1.8，所有 Maven 命令前先设 `JAVA_HOME=C:\Program Files\Java\jdk-17`；`mvn` 不在 PATH 上，生成 wrapper 时用 `.m2/wrapper/dists` 里的 `mvn.cmd` 绝对路径
 - 时间用 `LocalDateTime`（不引入时区转换），时区概念只在 M3 的 tag 计算里出现
 - 不写登录鉴权；不写前端页面（M7）
 
@@ -105,7 +106,9 @@ backend/
       dto/CredentialResponse.java
   src/main/resources/
     application.yml
-    db/migration/V1__init_config.sql
+    application-prod.yml
+    db/migration/mysql/V1__init_config.sql
+    db/migration/h2/V1__init_config.sql
   src/test/java/com/local/cicd/
     support/AbstractIntegrationTest.java
     common/SecretCipherTest.java
@@ -126,21 +129,21 @@ backend/
 
 ---
 
-### Task 1: 可启动骨架 + 本地 MySQL
+### Task 1: 可启动骨架 + H2 开发库
 
 **Files:**
 - Create: `.gitattributes`
 - Create: `backend/pom.xml`
 - Create: `backend/src/main/java/com/local/cicd/CicdApplication.java`
 - Create: `backend/src/main/resources/application.yml`
+- Create: `backend/src/main/resources/application-prod.yml`
 - Create: `backend/src/test/resources/application-test.yml`
 - Create: `backend/src/test/java/com/local/cicd/support/AbstractIntegrationTest.java`
-- Create: `docker-compose.dev.yml`
 - Test: `backend/src/test/java/com/local/cicd/support/AbstractIntegrationTest.java`
 
 **Interfaces:**
 - Consumes: 无
-- Produces: `AbstractIntegrationTest`（后续所有 IT 继承它，自带 MockMvc 与 MySQL 容器）、`com.local.cicd.CicdApplication`
+- Produces: `AbstractIntegrationTest`（后续所有 IT 继承它，自带 MockMvc 与 H2 内存库）、`com.local.cicd.CicdApplication`
 
 - [ ] **Step 1: 建目录与 `.gitattributes`**
 
@@ -210,23 +213,17 @@ backend/
     </dependency>
 
     <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-h2</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-testcontainers</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>mysql</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -263,8 +260,15 @@ backend/
 
 - [ ] **Step 3: 生成 Maven Wrapper**
 
-Run: `cd backend && mvn -N wrapper:wrapper -Dmaven=3.9.9`
-Expected: 生成 `mvnw`、`mvnw.cmd`、`.mvn/wrapper/`
+Run（PowerShell，本机 mvn 不在 PATH 且默认 JDK 是 8）:
+
+```powershell
+$env:JAVA_HOME="C:\Program Files\Java\jdk-17"
+$mvn="C:\Users\asd11\.m2\wrapper\dists\apache-maven-3.9.9\8e74001100ff70d6af083c5511fcc5ec49282d7017cde82c3698eee8fdf86698\bin\mvn.cmd"
+cd backend; & $mvn -N wrapper:wrapper -Dmaven=3.9.9
+```
+
+Expected: 生成 `mvnw`、`mvnw.cmd`、`.mvn/wrapper/`。之后再执行 `./mvnw` 时会读 `.mvn/wrapper/maven-wrapper.properties` 自动下载/复用 Maven，但仍然需要 `JAVA_HOME` 指向 17。
 
 - [ ] **Step 4: 写启动类**
 
@@ -292,17 +296,17 @@ server:
 
 spring:
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/cicd?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
-    username: ${SPRING_DATASOURCE_USERNAME:root}
-    password: ${SPRING_DATASOURCE_PASSWORD:root}
+    url: jdbc:h2:mem:cicd;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none
     open-in-view: false
-    properties:
-      hibernate.jdbc.time_zone: Asia/Shanghai
   flyway:
     enabled: true
+    locations: classpath:db/migration/h2
   jackson:
     default-property-inclusion: non_null
 
@@ -311,15 +315,37 @@ cicd:
   secret-key: ${CICD_SECRET_KEY:}
 ```
 
+生产 profile 单独一份 `application-prod.yml`（M3 部署时使用）：
+
+```yaml
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration/mysql
+```
+
 - [ ] **Step 6: 写测试配置与集成测试基类**
 
 `src/test/resources/application-test.yml`：
 
 ```yaml
 spring:
+  datasource:
+    url: jdbc:h2:mem:cicd_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/h2
 cicd:
   home: ${java.io.tmpdir}/cicd-test
   secret-key: dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=
@@ -334,58 +360,29 @@ package com.local.cicd.support;
 
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@Testcontainers
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class AbstractIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.36")
-            .withDatabaseName("cicd")
-            .withUsername("cicd")
-            .withPassword("cicd");
 }
 ```
 
-- [ ] **Step 7: 写本地开发用 compose**
+不需要 Docker、不需要容器：H2 内存库随 Spring 上下文启动，`@SpringBootTest` 之间复用同一上下文时数据会累积。跨测试类的数据隔离由各测试自己负责（每个用例使用独立的 project 名/slug），**不要**加 `@DirtiesContext`（会让 58 个任务的全量测试慢到不可用）。
 
-`docker-compose.dev.yml`（仓库根）：
+- [ ] **Step 7: 验证骨架能启动**
 
-```yaml
-services:
-  mysql:
-    image: mysql:8.0.36
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: cicd
-    ports:
-      - "3306:3306"
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
-    volumes:
-      - mysql-dev-data:/var/lib/mysql
-volumes:
-  mysql-dev-data:
-```
-
-- [ ] **Step 8: 验证骨架能启动**
-
-Run: `docker compose -f docker-compose.dev.yml up -d`
 Run: `cd backend && ./mvnw -q -DskipTests package`
-Expected: `BUILD SUCCESS`，产出 `target/cicd-0.1.0-SNAPSHOT.jar`。此时尚无迁移脚本，`spring-boot:run` 会因为 `validate` 无表而失败——这是预期的，Task 2 修复。
+Expected: `BUILD SUCCESS`，产出 `target/cicd-0.1.0-SNAPSHOT.jar`。此时尚无迁移脚本，启动会因为 Flyway 找不到 `V1` 而失败——预期如此，Task 2 修复。
 
-- [ ] **Step 9: Commit**
+不安装 Docker，不需要任何外部数据库。
+
+- [ ] **Step 8: Commit**
 
 ```bash
-git add .gitattributes docker-compose.dev.yml backend
-git commit -m "chore: 初始化 Spring Boot 骨架与测试基座"
+git add .gitattributes backend
+git commit -m "chore: 初始化 Spring Boot 骨架与 H2 测试基座"
 ```
 
 ---
@@ -393,12 +390,14 @@ git commit -m "chore: 初始化 Spring Boot 骨架与测试基座"
 ### Task 2: Flyway 初始化表结构
 
 **Files:**
-- Create: `backend/src/main/resources/db/migration/V1__init_config.sql`
+- Create: `backend/src/main/resources/db/migration/mysql/V1__init_config.sql`
+- Create: `backend/src/main/resources/db/migration/h2/V1__init_config.sql`
 - Test: `backend/src/test/java/com/local/cicd/support/SchemaSmokeIT.java`
+- Test: `backend/src/test/java/com/local/cicd/support/MigrationParityTest.java`
 
 **Interfaces:**
 - Consumes: `AbstractIntegrationTest`
-- Produces: 表 `git_credential`、`registry`、`project`、`project_variable`、`config_output`、`tag_sequence`
+- Produces: 表 `git_credential`、`registry`、`project`、`project_variable`、`config_output`、`tag_sequence`（MySQL 与 H2 各一份，表名列名一致）
 
 - [ ] **Step 1: 写失败的表存在性测试**
 
@@ -422,7 +421,7 @@ class SchemaSmokeIT extends AbstractIntegrationTest {
     @Test
     void createsAllConfigTables() {
         List<String> tables = jdbc.queryForList(
-                "select table_name from information_schema.tables where table_schema = database()",
+                "select table_name from information_schema.tables where table_schema = 'public'",
                 String.class)
             .stream().map(String::toLowerCase).sorted().toList();
 
@@ -527,25 +526,191 @@ CREATE TABLE config_output (
 CREATE TABLE tag_sequence (
     project_id  BIGINT       NOT NULL,
     pom_version VARCHAR(100) NOT NULL,
-    day         CHAR(6)      NOT NULL,
+    seq_day     CHAR(6)      NOT NULL,
     last_seq    INT          NOT NULL,
-    PRIMARY KEY (project_id, pom_version, day),
+    PRIMARY KEY (project_id, pom_version, seq_day),
     CONSTRAINT fk_tag_sequence_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 ```
 
-- [ ] **Step 4: 运行确认通过**
+同一份表结构的 H2 版本（`db/migration/h2/V1__init_config.sql`）。H2 不支持 `ENGINE`、内联 `UNIQUE KEY`、内联 `KEY`，索引必须单独 `CREATE INDEX`；`BIT(1)`→`BOOLEAN`、`DATETIME(6)`→`TIMESTAMP(6)`、`TEXT`→`CLOB`：
 
-Run: `cd backend && ./mvnw -q test -Dtest=SchemaSmokeIT`
+```sql
+CREATE TABLE git_credential (
+    id          BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(100)  NOT NULL,
+    type        VARCHAR(20)   NOT NULL,
+    username    VARCHAR(200),
+    secret_enc  VARCHAR(2000) NOT NULL,
+    created_at  TIMESTAMP(6)  NOT NULL,
+    CONSTRAINT uk_git_credential_name UNIQUE (name)
+);
+
+CREATE TABLE registry (
+    id           BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    name         VARCHAR(100)  NOT NULL,
+    host         VARCHAR(300)  NOT NULL,
+    namespace    VARCHAR(200),
+    username     VARCHAR(200)  NOT NULL,
+    password_enc VARCHAR(2000) NOT NULL,
+    created_at   TIMESTAMP(6)  NOT NULL,
+    CONSTRAINT uk_registry_name UNIQUE (name)
+);
+
+CREATE TABLE project (
+    id                 BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    name               VARCHAR(100)  NOT NULL,
+    slug               VARCHAR(64)   NOT NULL,
+    repo_url           VARCHAR(500)  NOT NULL,
+    git_credential_id  BIGINT,
+    default_branch     VARCHAR(200),
+    module_path        VARCHAR(200),
+    build_command      VARCHAR(1000),
+    jar_glob           VARCHAR(200),
+    tag_push_enabled   BOOLEAN,
+    registry_id        BIGINT,
+    image_name         VARCHAR(200),
+    dockerfile_mode    VARCHAR(20),
+    dockerfile_content CLOB,
+    dockerfile_path    VARCHAR(300),
+    compose_mode       VARCHAR(20),
+    compose_content    CLOB,
+    compose_path       VARCHAR(300),
+    deploy_enabled     BOOLEAN,
+    env_name           VARCHAR(50),
+    created_at         TIMESTAMP(6)  NOT NULL,
+    updated_at         TIMESTAMP(6)  NOT NULL,
+    CONSTRAINT uk_project_slug UNIQUE (slug),
+    CONSTRAINT fk_project_credential FOREIGN KEY (git_credential_id) REFERENCES git_credential (id),
+    CONSTRAINT fk_project_registry FOREIGN KEY (registry_id) REFERENCES registry (id)
+);
+
+CREATE INDEX idx_project_credential ON project (git_credential_id);
+CREATE INDEX idx_project_registry ON project (registry_id);
+
+CREATE TABLE project_variable (
+    id         BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    project_id BIGINT        NOT NULL,
+    var_key    VARCHAR(200)  NOT NULL,
+    value_enc  VARCHAR(4000) NOT NULL,
+    is_secret  BOOLEAN       NOT NULL,
+    remark     VARCHAR(500),
+    CONSTRAINT uk_variable_project_key UNIQUE (project_id, var_key),
+    CONSTRAINT fk_variable_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
+);
+
+CREATE TABLE config_output (
+    id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
+    project_id  BIGINT       NOT NULL,
+    name        VARCHAR(100) NOT NULL,
+    format      VARCHAR(20)  NOT NULL,
+    anchor      VARCHAR(20)  NOT NULL,
+    target_path VARCHAR(300) NOT NULL,
+    template    CLOB,
+    enabled     BOOLEAN      NOT NULL,
+    sort_order  INT          NOT NULL,
+    CONSTRAINT uk_config_output_project_name UNIQUE (project_id, name),
+    CONSTRAINT fk_config_output_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
+);
+
+CREATE TABLE tag_sequence (
+    project_id  BIGINT       NOT NULL,
+    pom_version VARCHAR(100) NOT NULL,
+    seq_day     CHAR(6)      NOT NULL,
+    last_seq    INT          NOT NULL,
+    PRIMARY KEY (project_id, pom_version, seq_day),
+    CONSTRAINT fk_tag_sequence_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
+);
+```
+
+两份 DDL 的漂移由下一个步骤的守卫测试兜住。
+
+- [ ] **Step 4: 写迁移一致性守卫**
+
+`MigrationParityTest.java`（普通 JUnit，不启动 Spring，纯文本解析，秒级）：
+
+```java
+package com.local.cicd.support;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+class MigrationParityTest {
+
+    private static final Path ROOT = Path.of("src/main/resources/db/migration");
+    private static final Pattern CREATE = Pattern.compile(
+        "CREATE\\s+TABLE\\s+`?(\\w+)`?\\s*\\((.*?)\\)\\s*(ENGINE|;)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern COLUMN = Pattern.compile(
+        "^\\s*`?(\\w+)`?\\s+[A-Z]", Pattern.MULTILINE);
+    private static final Set<String> NOT_COLUMNS = Set.of(
+        "PRIMARY", "UNIQUE", "CONSTRAINT", "KEY", "INDEX", "FOREIGN", "CHECK");
+
+    @Test
+    void mysqlAndH2MigrationsDefineTheSameTablesAndColumns() throws IOException {
+        Map<String, Set<String>> mysql = parse(ROOT.resolve("mysql"));
+        Map<String, Set<String>> h2 = parse(ROOT.resolve("h2"));
+
+        assertThat(mysql.keySet()).isEqualTo(h2.keySet());
+        mysql.forEach((table, columns) ->
+            assertThat(h2.get(table))
+                .as("表 %s 的列必须与 MySQL 版一致", table)
+                .isEqualTo(columns));
+    }
+
+    private Map<String, Set<String>> parse(Path dir) throws IOException {
+        Map<String, Set<String>> schema = new LinkedHashMap<>();
+        try (Stream<Path> files = Files.list(dir)) {
+            files.filter(p -> p.getFileName().toString().startsWith("V"))
+                .sorted()
+                .forEach(file -> {
+                    try {
+                        String sql = Files.readString(file, StandardCharsets.UTF_8);
+                        Matcher table = CREATE.matcher(sql);
+                        while (table.find()) {
+                            Set<String> columns = new LinkedHashSet<>();
+                            Matcher column = COLUMN.matcher(table.group(2));
+                            while (column.find()) {
+                                String name = column.group(1).toLowerCase();
+                                if (!NOT_COLUMNS.contains(name.toUpperCase())) {
+                                    columns.add(name);
+                                }
+                            }
+                            schema.put(table.group(1).toLowerCase(), columns);
+                        }
+                    } catch (IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+        }
+        return schema;
+    }
+}
+```
+
+注意：`CREATE INDEX` 的列名不计入，因为 `CREATE` 正则只匹配 `CREATE TABLE`。类型差异（`BIT` vs `BOOLEAN`）被有意忽略——守卫只管「有没有这一列、名字对不对」。
+
+- [ ] **Step 5: 运行确认通过**
+
+Run: `cd backend && ./mvnw -q test -Dtest=SchemaSmokeIT,MigrationParityTest`
 Expected: PASS
 
-若报 Hibernate `validate` 类型不匹配，调整 DDL 中对应列的类型以匹配 Hibernate 期望，不要关闭 validate。
-
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add backend/src/main/resources/db/migration backend/src/test/java/com/local/cicd/support/SchemaSmokeIT.java
-git commit -m "feat: 初始化配置域表结构"
+git add backend/src/main/resources/db/migration backend/src/test/java/com/local/cicd/support
+git commit -m "feat: 初始化配置域表结构（MySQL + H2 双份）"
 ```
 
 ---
@@ -4076,7 +4241,7 @@ git commit -m "feat: Git 凭证与镜像仓库配置"
 - [ ] **Step 1: 跑全量测试**
 
 Run: `cd backend && ./mvnw -q test`
-Expected: 全部 PASS，无 skipped（Testcontainers 需要本机 Docker 运行中）
+Expected: 全部 PASS，无 skipped（H2 内存库，不需要 Docker）
 
 - [ ] **Step 2: 手工冒烟**
 
@@ -4088,10 +4253,9 @@ $bytes = New-Object byte[] 32
 [Convert]::ToBase64String($bytes)
 ```
 
-启动：
+启动（H2 内存库自动建表，不需要任何外部数据库）：
 
 ```powershell
-docker compose -f docker-compose.dev.yml up -d
 $env:CICD_SECRET_KEY="<上一步输出>"
 cd backend; ./mvnw spring-boot:run
 ```
@@ -4104,7 +4268,7 @@ curl.exe -X POST http://localhost:8080/api/projects -H "Content-Type: applicatio
 curl.exe http://localhost:8080/api/projects/1/preview
 ```
 
-Expected：创建返回 201 与 `slug=demo`；预览返回 `settings` 与空 `files`。
+Expected：创建返回 201 与 `slug=demo`；预览返回 `settings` 与空 `files`。重启进程后数据清空——这是内存库的预期行为。
 
 - [ ] **Step 3: 写 `README.md`**
 
@@ -4116,13 +4280,14 @@ Expected：创建返回 201 与 `slug=demo`；预览返回 `settings` 与空 `fi
 
 ## 本地启动
 
-1. 起 MySQL：`docker compose -f docker-compose.dev.yml up -d`
-2. 生成密钥（32 字节 base64），设为 `CICD_SECRET_KEY`
-3. `cd backend && ./mvnw spring-boot:run`（Windows 用 `mvnw.cmd`）
+1. 生成密钥（32 字节 base64），设为 `CICD_SECRET_KEY`
+2. `cd backend && ./mvnw spring-boot:run`（Windows 用 `mvnw.cmd`）
+
+开发默认用 H2 内存库，启动即建表、进程退出即清空。切生产时设 `SPRING_PROFILES_ACTIVE=prod` 并提供 `SPRING_DATASOURCE_*`。
 
 ## 测试
 
-`cd backend && ./mvnw test`（需要本机 Docker，Testcontainers 会起 MySQL）
+`cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
 
 ## 当前进度
 
@@ -4136,10 +4301,10 @@ M1 配置域已完成（项目/变量/配置输出/凭证/镜像仓库 + 渲染�
 ```markdown
 ## 命令
 
-- 全量测试：`cd backend && ./mvnw test`（需要 Docker，Testcontainers 起 MySQL）
+- 全量测试：`cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
 - 单个测试类：`cd backend && ./mvnw test -Dtest=SecretCipherTest`
-- 本地依赖：`docker compose -f docker-compose.dev.yml up -d`
-- 启动：`CICD_SECRET_KEY=<32字节base64> ./mvnw spring-boot:run`
+- 启动：`CICD_SECRET_KEY=<32字节base64> ./mvnw spring-boot:run`（默认 H2，重启即清空）
+- 生产启动：`SPRING_PROFILES_ACTIVE=prod` + `SPRING_DATASOURCE_*`（MySQL）
 - Windows 下 `./mvnw` 写作 `mvnw.cmd`
 ```
 

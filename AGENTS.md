@@ -6,7 +6,8 @@
 
 - 后端：Java 17 + Spring Boot 3
 - 前端：React + Vite + Tailwind（独立目录，非 Thymeleaf）
-- 数据库：MySQL，复用外部已部署实例；连接串必须可配置，**不要绑死 localhost**
+- 数据库：MySQL 8（生产），连接串必须可配置，**不要绑死 localhost**；开发与测试用 **H2 内存库（MySQL 兼容模式）**，不安装 Docker
+- 迁移双份：`db/migration/mysql` 与 `db/migration/h2`，表名列名必须一致，由 `MigrationParityTest` 守卫；生产 `ddl-auto=validate`，开发/测试 `ddl-auto=none`
 - 目标机：Windows 上开发，最终部署 Linux。**禁止硬编码 `bash`、`/`、`\n` 换行**，所有外部命令、路径拼接、换行符走统一执行器封装（Windows `cmd`/PowerShell，Linux `bash`）
 
 ## 流水线（固定 7 阶段，每阶段可开关）

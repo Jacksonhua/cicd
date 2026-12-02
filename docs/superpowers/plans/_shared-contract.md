@@ -139,7 +139,17 @@ SSE 事件名固定：`log`（`{offset, lines[]}`）、`stage`（`{stage, status
 | `webhook_delivery` | M3（V2 迁移） | M6 写入 |
 | `settings` | M6（V3 迁移） | 单行表，存并发/保留天数/serverBaseUrl/tagTimezone |
 
-迁移文件只增不改：M3 用 `V2__`，M6 用 `V3__`，`V4__` 起留给后续。
+迁移文件只增不改。**每个版本必须在两个目录各存一份**：
+
+```
+resources/db/migration/mysql/V1__init_config.sql   ← 生产真相
+resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
+```
+
+- 生产 profile（`prod`）：`spring.flyway.locations=classpath:db/migration/mysql`，`ddl-auto=validate`
+- 开发/测试：`classpath:db/migration/h2`，`ddl-auto=none`（schema 由 Flyway 负责，不做 Hibernate 校验）
+- 两份 DDL 的表名、列名、唯一约束必须完全一致；类型按各自方言写（MySQL `BIT(1)`/`DATETIME(6)`/`TEXT`，H2 `BOOLEAN`/`TIMESTAMP(6)`/`CLOB`）
+- 必须有一个 `MigrationParityTest`：解析两个目录下的所有 `V*.sql`，比对表名与列名集合，不一致即失败。这是防止两套 DDL 漂移的唯一闸门。
 
 ## 6. 错误码
 

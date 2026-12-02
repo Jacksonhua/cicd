@@ -6,14 +6,14 @@
 
 **Architecture:** `build` 包持有状态机、生命周期、调度与 HTTP 入口；`pipeline` 包只做阶段编排（`Stage` + `BuildContext` + `PipelineRunner`），阶段实现放在 `pipeline.stage`；`log` 能力放在 `build.log`，脱敏在写入文件之前完成。数据库是唯一账本（`build`/`build_stage`），日志只落文件，SSE 只 tail 文件。M3 只落地 CLONE/BUILD/TAG，IMAGE/PUSH/PREPARE/DEPLOY 由 M4/M5 补上；未注册的阶段默认**直接失败**（`cicd.pipeline.allow-missing-stages=false`），只有测试 profile 打开该开关时才记为 `SKIPPED`，避免生产环境漏注册 Bean 却"构建成功"。
 
-**Tech Stack:** 承接 M1/M2（Java 17、Spring Boot 3.3.5、Spring Data JPA、Flyway、MySQL 8、JUnit 5、AssertJ、MockMvc、Testcontainers 可选）；本阶段不新增第三方依赖，SSE 用 Spring MVC `SseEmitter`，进程取消复用 M2 的 `ProcessCommandRunner`。
+**Tech Stack:** 承接 M1/M2（Java 17、Spring Boot 3.3.5、Spring Data JPA、Flyway、JUnit 5、AssertJ、MockMvc）；开发/测试数据库为 **H2 内存库（MySQL 兼容模式）**，生产为 MySQL 8，两套 DDL 分别放在 `db/migration/h2` 与 `db/migration/mysql`。本阶段不新增第三方依赖，SSE 用 Spring MVC `SseEmitter`，进程取消复用 M2 的 `ProcessCommandRunner`。
 
 ## Global Constraints
 
 承接 M1/M2 的全部约束，并新增：
 
 - **Windows 开发 / Linux 部署**。M3 的每一行实现都不得假设平台：路径用 `Path`，换行用 `writer.newLine()`，shell 只在「用户显式填写的自定义构建命令」这一处出现，且由 `ShellCommand` 按平台选择 `cmd.exe /c` 或 `sh -c`。
-- **本机没有安装 Docker**。M3 的所有测试都不得依赖 Docker：集成测试的数据库走「环境变量指定本机 MySQL 8」或「Testcontainers」二选一（任务 1），进程测试只使用 `git`、`cmd.exe`/`sh` 这类系统自带可执行文件，`mvn` 一律用假的 `CommandRunner` 替身，不真的跑 Maven。
+- **不安装 Docker，不依赖任何外部数据库**。开发与测试统一用 H2 内存库（`MODE=MySQL`），测试之间由 `AbstractIntegrationTest` 清库隔离；生产用 MySQL，靠 `db/migration/mysql` 建表，两份 DDL 由 `MigrationParityTest` 保证表名列名一致。所有进程测试只使用 `git`、`cmd.exe`/`sh` 这类系统自带可执行文件，`mvn` 一律用假的 `CommandRunner` 替身，不真的跑 Maven。
 - **`mvn` 不在 PATH 上**。`CICD_TOOLS_MVN` 必须可配置（M2 已提供 `CommandResolver`），M3 的 `MavenBuildStage` 通过 `CommandResolver.mvn()` 取可执行文件名，禁止直接写 `"mvn"`。
 - 阶段顺序固定，`StageType` 的枚举顺序**就是**执行顺序，运行时不得重排、不得跳过中间阶段而不落库。
 - **未注册阶段默认失败**：`StageRegistry` 查不到某阶段时，除非 `cicd.pipeline.allow-missing-stages=true`（仅测试 profile 使用），否则该阶段记 `FAILED`、构建 `FAILED`。生产环境漏注册 Bean 必须暴露，不能静默成功。
@@ -90,10 +90,11 @@ backend/src/main/java/com/local/cicd/
     ReleaseTagWorkflow.java                （改）时区改用 CicdProperties
 backend/src/main/resources/
   application.yml                          （改）补 8 个配置项
-  db/migration/V2__build_runtime.sql       （新）
+  db/migration/mysql/V2__build_runtime.sql （新）
+  db/migration/h2/V2__build_runtime.sql    （新）
 backend/src/test/java/com/local/cicd/
-  support/TestDatabase.java                （新）
-  support/AbstractIntegrationTest.java     （改）双数据库
+  support/AbstractIntegrationTest.java     （改）加 @BeforeEach 清库
+  support/DatabaseResetIT.java             （新）验证测试隔离
   support/AbstractWebIntegrationTest.java  （新）RANDOM_PORT
   support/TestProperties.java              （新）构造 CicdProperties
   support/RecordingBuildLog.java           （新）内存 BuildLog
@@ -128,235 +129,21 @@ backend/src/test/resources/
 
 ---
 
-### Task 1: 测试基座改造（双数据库 + TestDatabase）
+### Task 1: 测试数据隔离（H2）
 
 **Files:**
-- Create: `backend/src/test/java/com/local/cicd/support/TestDatabase.java`
-- Create: `backend/src/test/java/com/local/cicd/support/AbstractWebIntegrationTest.java`
 - Modify: `backend/src/test/java/com/local/cicd/support/AbstractIntegrationTest.java`
-- Test: `backend/src/test/java/com/local/cicd/support/TestDatabaseIT.java`
+- Test: `backend/src/test/java/com/local/cicd/support/DatabaseResetIT.java`
 
 **Interfaces:**
-- Consumes: 无
-- Produces:
-  - `TestDatabase.instance() : TestDatabase`（进程内单例，首次调用决定用外部 MySQL 还是 Testcontainers）
-  - `TestDatabase.register(DynamicPropertyRegistry)`（注册 `spring.datasource.url/username/password`）
-  - `TestDatabase.truncateAll(JdbcTemplate)`（单连接内关外键后清空业务表，保留 `flyway_schema_history`）
-  - `AbstractIntegrationTest`（MockMvc 环境，自带每测试用例清库）
-  - `AbstractWebIntegrationTest`（`RANDOM_PORT` 环境，供 SSE 测试）
+- Consumes: M1 的 H2 测试配置（`application-test.yml`：`ddl-auto=none` + Flyway `db/migration/h2`）
+- Produces: `AbstractIntegrationTest` 在每个测试方法执行前清空全部业务表，测试之间互不影响
 
-- [ ] **Step 1: 写测试数据库辅助类**
+本任务取代原「双数据库 + Testcontainers」方案：**开发与测试统一用 H2 内存库，不安装 Docker；生产用 MySQL，DDL 由 `db/migration/mysql` 提供。**
 
-`TestDatabase.java`：
+- [ ] **Step 1: 写失败测试**
 
-```java
-package com.local.cicd.support;
-
-import java.sql.Statement;
-import java.util.List;
-import java.util.Locale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.ConnectionCallback;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.containers.MySQLContainer;
-
-/**
- * 测试数据库：优先使用环境变量指向的本机 MySQL，缺失时回退 Testcontainers。
- * 两种模式下对外暴露同一组属性，测试类不需要知道用的是哪一种。
- */
-public final class TestDatabase {
-
-    private static final Logger log = LoggerFactory.getLogger(TestDatabase.class);
-
-    public static final String ENV_URL = "CICD_TEST_MYSQL_URL";
-    public static final String ENV_USERNAME = "CICD_TEST_MYSQL_USERNAME";
-    public static final String ENV_PASSWORD = "CICD_TEST_MYSQL_PASSWORD";
-
-    private static final List<String> TABLES = List.of(
-        "build_stage", "build", "deploy_record", "webhook_delivery",
-        "tag_sequence", "config_output", "project_variable",
-        "project", "registry", "git_credential");
-
-    private static TestDatabase instance;
-
-    private final String url;
-    private final String username;
-    private final String password;
-    private final String description;
-    private final MySQLContainer<?> container;
-
-    private TestDatabase(String url, String username, String password,
-                         String description, MySQLContainer<?> container) {
-        this.url = url;
-        this.username = username;
-        this.password = password;
-        this.description = description;
-        this.container = container;
-    }
-
-    public static synchronized TestDatabase instance() {
-        if (instance == null) {
-            instance = create();
-        }
-        return instance;
-    }
-
-    private static TestDatabase create() {
-        String envUrl = System.getenv(ENV_URL);
-        if (envUrl != null && !envUrl.isBlank()) {
-            String user = orDefault(System.getenv(ENV_USERNAME), "root");
-            String pass = orDefault(System.getenv(ENV_PASSWORD), "");
-            log.info("测试数据库：使用环境变量 {} 指向的外部 MySQL", ENV_URL);
-            return new TestDatabase(envUrl, user, pass, "external", null);
-        }
-        MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0.36")
-            .withDatabaseName("cicd_test")
-            .withUsername("cicd")
-            .withPassword("cicd")
-            .withCommand("--character-set-server=utf8mb4",
-                "--collation-server=utf8mb4_unicode_ci");
-        try {
-            mysql.start();
-        } catch (RuntimeException e) {
-            throw new IllegalStateException("""
-                无法准备测试数据库。二选一：
-                  1) 设置 CICD_TEST_MYSQL_URL / CICD_TEST_MYSQL_USERNAME / CICD_TEST_MYSQL_PASSWORD
-                     指向本机 MySQL 8（建议建 cicd_test 库），见本任务 Step 5；
-                  2) 在本机启动 Docker，让 Testcontainers 拉起 mysql:8.0.36。
-                """, e);
-        }
-        Runtime.getRuntime().addShutdownHook(new Thread(mysql::stop, "cicd-testcontainers-stop"));
-        log.info("测试数据库：Testcontainers MySQL 已启动 {}", mysql.getJdbcUrl());
-        return new TestDatabase(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword(),
-            "testcontainers", mysql);
-    }
-
-    public void register(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", () -> url);
-        registry.add("spring.datasource.username", () -> username);
-        registry.add("spring.datasource.password", () -> password);
-    }
-
-    public String description() {
-        return description;
-    }
-
-    public String url() {
-        return url;
-    }
-
-    public boolean managedByTestcontainers() {
-        return container != null;
-    }
-
-    /** 清空业务表，保留 flyway 历史；单连接内完成，避免连接池换连接导致外键开关失效。 */
-    public static void truncateAll(JdbcTemplate jdbc) {
-        List<String> existing = jdbc.queryForList(
-                "select table_name from information_schema.tables where table_schema = database()",
-                String.class)
-            .stream().map(name -> name.toLowerCase(Locale.ROOT)).toList();
-
-        jdbc.execute((ConnectionCallback<Void>) connection -> {
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("SET FOREIGN_KEY_CHECKS = 0");
-                for (String table : TABLES) {
-                    if (existing.contains(table)) {
-                        statement.execute("TRUNCATE TABLE " + table);
-                    }
-                }
-                statement.execute("SET FOREIGN_KEY_CHECKS = 1");
-            }
-            return null;
-        });
-    }
-
-    private static String orDefault(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
-    }
-}
-```
-
-- [ ] **Step 2: 改写集成测试基类**
-
-`AbstractIntegrationTest.java`（整体替换 M1 版本，`@Testcontainers` 与 `@ServiceConnection` 不再需要）：
-
-```java
-package com.local.cicd.support;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-public abstract class AbstractIntegrationTest {
-
-    @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
-        TestDatabase.instance().register(registry);
-    }
-
-    @Autowired
-    protected JdbcTemplate jdbc;
-
-    @BeforeEach
-    void resetDatabase() {
-        TestDatabase.truncateAll(jdbc);
-    }
-}
-```
-
-`AbstractWebIntegrationTest.java`：
-
-```java
-package com.local.cicd.support;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
-public abstract class AbstractWebIntegrationTest {
-
-    @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
-        TestDatabase.instance().register(registry);
-    }
-
-    @LocalServerPort
-    protected int port;
-
-    @Autowired
-    protected JdbcTemplate jdbc;
-
-    @BeforeEach
-    void resetDatabase() {
-        TestDatabase.truncateAll(jdbc);
-    }
-
-    protected String baseUrl() {
-        return "http://localhost:" + port;
-    }
-}
-```
-
-- [ ] **Step 3: 写失败测试**
-
-`TestDatabaseIT.java`：
+`DatabaseResetIT.java`（用顺序保证「第一例写入、第二例必须看不到」）：
 
 ```java
 package com.local.cicd.support;
@@ -364,88 +151,114 @@ package com.local.cicd.support;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-class TestDatabaseIT extends AbstractIntegrationTest {
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class DatabaseResetIT extends AbstractIntegrationTest {
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
-    void connectsToConfiguredDatabase() {
-        assertThat(TestDatabase.instance().url()).isNotBlank();
-        assertThat(TestDatabase.instance().description()).isIn("external", "testcontainers");
-        assertThat(jdbc.queryForObject("select 1", Integer.class)).isEqualTo(1);
+    @Order(1)
+    void writesARow() {
+        jdbc.update("insert into git_credential (name, type, secret_enc, created_at) "
+                + "values ('reset-check', 'SSH_KEY', 'v1:x', ?)",
+            LocalDateTime.now());
+
+        assertThat(count()).isEqualTo(1);
     }
 
     @Test
-    void truncationKeepsFlywayHistory() {
-        jdbc.update("""
-            insert into project (name, slug, repo_url, created_at, updated_at)
-            values (?, ?, ?, ?, ?)
-            """, "trunc", "trunc-target", "https://example.com/trunc.git",
-            LocalDateTime.now(), LocalDateTime.now());
+    @Order(2)
+    void doesNotSeePreviousTestData() {
+        assertThat(count()).isZero();
+    }
 
-        TestDatabase.truncateAll(jdbc);
-
-        assertThat(jdbc.queryForObject("select count(*) from project", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history", Integer.class))
-            .isPositive();
+    private int count() {
+        Integer n = jdbc.queryForObject(
+            "select count(*) from git_credential where name = 'reset-check'", Integer.class);
+        return n == null ? 0 : n;
     }
 }
 ```
 
-- [ ] **Step 4: 运行确认**
+- [ ] **Step 2: 运行确认失败**
 
-Run: `cd backend && ./mvnw -q test -Dtest=TestDatabaseIT`
+Run: `cd backend && ./mvnw -q test -Dtest=DatabaseResetIT`
+Expected: `doesNotSeePreviousTestData` FAIL（断言为 1 而不是 0）
 
-Expected:
-- 未设置环境变量且本机有 Docker：PASS（Testcontainers）；
-- 未设置环境变量且无 Docker：FAIL，异常信息里出现「无法准备测试数据库」；
-- 已设置环境变量：PASS（外部 MySQL）。
+- [ ] **Step 3: 在基类里加清库**
 
-- [ ] **Step 5: 无 Docker 时的数据库筹备（写进 README 与这里）**
+`AbstractIntegrationTest.java` 整体替换为：
 
-本机 MySQL 8（服务名常见为 `MySQL80`）上执行一次：
+```java
+package com.local.cicd.support;
 
-```powershell
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS cicd_test DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -u root -p -e "CREATE USER IF NOT EXISTS 'cicd'@'%' IDENTIFIED BY 'cicd'; GRANT ALL PRIVILEGES ON cicd_test.* TO 'cicd'@'%'; FLUSH PRIVILEGES;"
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+public abstract class AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void resetDatabase() {
+        List<String> tables = jdbc.queryForList(
+            "select table_name from information_schema.tables "
+                + "where table_schema = 'public' and table_name <> 'flyway_schema_history'",
+            String.class);
+        jdbc.execute("SET REFERENTIAL_INTEGRITY FALSE");
+        try {
+            for (String table : tables) {
+                jdbc.execute("TRUNCATE TABLE " + table);
+            }
+        } finally {
+            jdbc.execute("SET REFERENTIAL_INTEGRITY TRUE");
+        }
+    }
+}
 ```
 
-当前 PowerShell 会话内注入（`allowPublicKeyRetrieval` 是 MySQL 8 默认认证插件必需的）：
+`SET REFERENTIAL_INTEGRITY` 是 H2 专有语法，只在测试基类里出现，不要复制到生产代码。
 
-```powershell
-$env:CICD_TEST_MYSQL_URL="jdbc:mysql://localhost:3306/cicd_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
-$env:CICD_TEST_MYSQL_USERNAME="cicd"
-$env:CICD_TEST_MYSQL_PASSWORD="cicd"
-```
+- [ ] **Step 4: 运行确认通过**
 
-需要长期生效时用 `setx CICD_TEST_MYSQL_URL "..."` 等三条，然后新开终端。
+Run: `cd backend && ./mvnw -q test -Dtest=DatabaseResetIT`
+Expected: PASS（2 个用例）
 
-重置测试库（Flyway 校验失败或历史不匹配时）：
-
-```sql
-DROP DATABASE cicd_test;
-CREATE DATABASE cicd_test DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-- [ ] **Step 6: 跑一遍 M1/M2 全量回归**
+再跑一次 M1 的全量测试确认清库没有破坏既有断言：
 
 Run: `cd backend && ./mvnw -q test`
+Expected: 全部 PASS
 
-Expected: 全部 PASS。若某个 M1 用例依赖「上一个用例留下的数据」，改成自带数据——清库是新的默认前提。
-
-- [ ] **Step 7: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add backend/src/test/java/com/local/cicd/support
-git commit -m "test: 测试基座支持外部 MySQL 与 Testcontainers 双模式"
+git commit -m "test: 每个用例前清空 H2，隔离测试数据"
 ```
 
 ---
-
 ### Task 2: V2 迁移（运行类四张表）
 
 **Files:**
-- Create: `backend/src/main/resources/db/migration/V2__build_runtime.sql`
+- Create: `backend/src/main/resources/db/migration/mysql/V2__build_runtime.sql`
+- Create: `backend/src/main/resources/db/migration/h2/V2__build_runtime.sql`
 - Modify: `backend/src/test/java/com/local/cicd/support/SchemaSmokeIT.java`
 
 **Interfaces:**
@@ -492,15 +305,17 @@ class SchemaSmokeIT extends AbstractIntegrationTest {
 
     private List<String> tableNames() {
         return jdbc.queryForList(
-                "select table_name from information_schema.tables where table_schema = database()",
+                "select table_name from information_schema.tables where table_schema = 'public'",
                 String.class)
             .stream().map(String::toLowerCase).toList();
     }
 
     private List<String> indexNames(String table) {
         return jdbc.queryForList(
-            "select index_name from information_schema.statistics "
-                + "where table_schema = database() and table_name = ?", String.class, table);
+                "select index_name from information_schema.indexes "
+                    + "where table_schema = 'public' and table_name = ?",
+                String.class, table)
+            .stream().map(String::toLowerCase).toList();
     }
 }
 ```
@@ -586,6 +401,77 @@ CREATE TABLE webhook_delivery (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 ```
 
+同样的表结构再写一份 H2 版本 `db/migration/h2/V2__build_runtime.sql`（H2 不支持内联 `UNIQUE KEY` / `KEY` / `ENGINE`，索引单独建；`DATETIME(6)`→`TIMESTAMP(6)`、`TEXT`→`CLOB`）：
+
+```sql
+CREATE TABLE build (
+    id             BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    project_id     BIGINT        NOT NULL,
+    build_no       INT           NOT NULL,
+    status         VARCHAR(20)   NOT NULL,
+    trigger_type   VARCHAR(20)   NOT NULL,
+    trigger_by     VARCHAR(200),
+    branch         VARCHAR(200),
+    commit_sha     VARCHAR(64),
+    commit_message VARCHAR(1000),
+    pom_version    VARCHAR(100),
+    tag_name       VARCHAR(200),
+    image_ref      VARCHAR(500),
+    artifact_path  VARCHAR(500),
+    current_stage  VARCHAR(20),
+    error_stage    VARCHAR(20),
+    error_message  VARCHAR(4000),
+    log_path       VARCHAR(500),
+    started_at     TIMESTAMP(6),
+    finished_at    TIMESTAMP(6),
+    duration_ms    BIGINT,
+    CONSTRAINT uk_build_project_no UNIQUE (project_id, build_no),
+    CONSTRAINT uk_build_project_tag UNIQUE (project_id, tag_name),
+    CONSTRAINT fk_build_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_build_status ON build (status);
+CREATE INDEX idx_build_project_id ON build (project_id, id);
+
+CREATE TABLE build_stage (
+    id          BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    build_id    BIGINT        NOT NULL,
+    stage       VARCHAR(20)   NOT NULL,
+    status      VARCHAR(20)   NOT NULL,
+    exit_code   INT,
+    message     VARCHAR(4000),
+    started_at  TIMESTAMP(6),
+    finished_at TIMESTAMP(6),
+    CONSTRAINT uk_build_stage UNIQUE (build_id, stage),
+    CONSTRAINT fk_build_stage_build FOREIGN KEY (build_id) REFERENCES build (id) ON DELETE CASCADE
+);
+
+CREATE TABLE deploy_record (
+    id               BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    project_id       BIGINT        NOT NULL,
+    build_id         BIGINT,
+    image_ref        VARCHAR(500),
+    status           VARCHAR(20),
+    message          VARCHAR(4000),
+    config_snapshot  CLOB,
+    compose_snapshot CLOB,
+    created_at       TIMESTAMP(6)  NOT NULL,
+    CONSTRAINT fk_deploy_record_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE,
+    CONSTRAINT fk_deploy_record_build FOREIGN KEY (build_id) REFERENCES build (id) ON DELETE SET NULL
+);
+
+CREATE INDEX idx_deploy_project_created ON deploy_record (project_id, created_at);
+
+CREATE TABLE webhook_delivery (
+    id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
+    project_id  BIGINT       NOT NULL,
+    delivery_id VARCHAR(200) NOT NULL,
+    received_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT uk_webhook_delivery UNIQUE (project_id, delivery_id),
+    CONSTRAINT fk_webhook_delivery_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE
+);
+```
+
 两点说明，写代码时不要「优化」掉：
 
 - `tag_name` 可空 + 唯一键：MySQL 允许多个 `NULL`，正好让「排队中还没 tag」的构建共存。
@@ -593,15 +479,15 @@ CREATE TABLE webhook_delivery (
 
 - [ ] **Step 4: 运行确认通过**
 
-Run: `cd backend && ./mvnw -q test -Dtest=SchemaSmokeIT`
+Run: `cd backend && ./mvnw -q test -Dtest=SchemaSmokeIT,MigrationParityTest`
 
-Expected: PASS（2 个用例）。
+Expected: PASS（`SchemaSmokeIT` 2 个用例 + 双 DDL 一致性守卫）。
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/main/resources/db/migration/V2__build_runtime.sql backend/src/test/java/com/local/cicd/support/SchemaSmokeIT.java
-git commit -m "feat: 构建运行类表结构（build/build_stage/deploy_record/webhook_delivery）"
+git add backend/src/main/resources/db/migration backend/src/test/java/com/local/cicd/support/SchemaSmokeIT.java
+git commit -m "feat: 构建运行类表结构（MySQL + H2）"
 ```
 
 ---
@@ -6196,7 +6082,7 @@ git commit -m "feat: TAG 阶段与构建 HTTP/SSE 接口"
 
 ## 验收清单
 
-- [ ] `cd backend && ./mvnw test` 全绿；测试不依赖 Docker（未设 `CICD_TEST_MYSQL_*` 时才用 Testcontainers）
+- [ ] `cd backend && ./mvnw test` 全绿；测试只用 H2 内存库，不依赖 Docker 或外部 MySQL
 - [ ] 建单：`POST /api/projects/{id}/builds` 返回 202，`buildNo` 项目内从 1 递增，响应里 7 条阶段全 `PENDING`
 - [ ] 同项目已有 `RUNNING` 时再建单返回 409 `BUILD_ALREADY_RUNNING`
 - [ ] 排队中的构建可取消：返回 202，`status=CANCELLED`，7 条阶段全部 `SKIPPED`

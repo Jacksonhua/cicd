@@ -19,7 +19,7 @@
 - **HMAC 与 token 的比较一律常量时间**：统一走 `MessageDigest.isEqual`，且**先各自 SHA-256 再比较**（JDK 的 `isEqual` 长度不等时提前返回，会泄漏长度）。
 - **清理绝不触碰 `deploy/{slug}`**：删除任何路径前用 `PathGuard` 校验它仍在 `CICD_HOME` 下、且在本次清理的基目录（`logs` / `workspaces`）内，并显式拒绝 `deploy` 前缀。
 - **`null` = 用约定**：`settings` 表只存"被显式覆盖的值"，未覆盖的列写 `NULL`，运行时由 `SettingsService` 与环境变量/`application.yml` 合成唯一一份 `EffectiveSettings`。`PUT /api/settings` 是**全量替换**，省略字段 = 清空该覆盖。
-- **不修改 `AbstractIntegrationTest`**：M6 的 IT 直接继承 M3 改造后的版本。本机无 Docker 时按 M3 计划的说明改用本机 MySQL，M6 不新增测试基座、不改基类。
+- **不修改 `AbstractIntegrationTest`**：M6 的 IT 直接继承 M3 改造后的版本（H2 内存库 + 每用例清库）。M6 不新增测试基座、不改基类，也不依赖 Docker。
 - **不改共享契约里的既有签名**：`BuildStatus` / `StageStatus` / `StageType` / `BuildResponse` / SSE 事件名 / 错误码一个都不动。新增能力一律落到新类。
 - 本阶段不做前端（M7）。
 
@@ -91,7 +91,8 @@ backend/src/main/java/com/local/cicd/
     dto/SettingsRequest.java
     dto/SettingsResponse.java
 backend/src/main/resources/db/migration/
-    V3__settings.sql               只建 settings 表，不插种子行
+    mysql/V3__settings.sql         只建 settings 表，不插种子行
+    h2/V3__settings.sql            同表同列，H2 方言
 backend/src/test/java/com/local/cicd/
     webhook/WebhookTokensTest.java
     webhook/SignatureVerifierTest.java
@@ -2828,7 +2829,8 @@ git commit -m "feat: 日志与工作区保留策略清理（绝不触碰 deploy�
 ### Task 6: 全局设置接口与 V3 迁移
 
 **Files:**
-- Create: `backend/src/main/resources/db/migration/V3__settings.sql`
+- Create: `backend/src/main/resources/db/migration/mysql/V3__settings.sql`
+- Create: `backend/src/main/resources/db/migration/h2/V3__settings.sql`
 - Create: `backend/src/main/java/com/local/cicd/settings/SettingsRow.java`
 - Create: `backend/src/main/java/com/local/cicd/settings/SettingsRepository.java`
 - Create: `backend/src/main/java/com/local/cicd/settings/SettingsValues.java`
@@ -2868,7 +2870,7 @@ effective = stored（DB 非空值）  >  defaults（application.yml / 环境变�
 
 - [ ] **Step 1: 写迁移脚本**
 
-`V3__settings.sql`：
+`db/migration/mysql/V3__settings.sql`：
 
 ```sql
 CREATE TABLE settings (
@@ -2882,6 +2884,22 @@ CREATE TABLE settings (
     PRIMARY KEY (id),
     CONSTRAINT ck_settings_singleton CHECK (id = 1)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+```
+
+`db/migration/h2/V3__settings.sql`（同表同列，换方言）：
+
+```sql
+CREATE TABLE settings (
+    id                    INT          NOT NULL,
+    max_concurrent_builds INT,
+    log_retention_days    INT,
+    workspace_retention   INT,
+    server_base_url       VARCHAR(300),
+    tag_timezone          VARCHAR(64),
+    updated_at            TIMESTAMP(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT ck_settings_singleton CHECK (id = 1)
+);
 ```
 
 - 单行表，`CHECK (id = 1)` 从数据库层面钉死"只有一份设置"，`SettingsService` 的常量 `ID = 1` 与它对应。
@@ -3348,7 +3366,7 @@ Expected: PASS（`SettingsControllerIT` 7 个用例）
 - [ ] **Step 10: Commit**
 
 ```bash
-git add backend/src/main/resources/db/migration/V3__settings.sql \
+git add backend/src/main/resources/db/migration/mysql/V3__settings.sql backend/src/main/resources/db/migration/h2/V3__settings.sql \
         backend/src/main/java/com/local/cicd/settings \
         backend/src/test/java/com/local/cicd/settings \
         backend/src/test/java/com/local/cicd/support/SchemaSmokeIT.java
@@ -3366,7 +3384,7 @@ git commit -m "feat: 全局设置表与 GET/PUT /api/settings"
 - [ ] **Step 1: 跑全量测试**
 
 Run: `cd backend && ./mvnw -q test`
-Expected: 全绿。若不希望依赖 Docker，先把 M3 的 `AbstractIntegrationTest` 切到本机 MySQL（按 M3 计划里给出的开关），**不要**在 M6 里复制一份基类。
+Expected: 全绿。测试用 H2 内存库，不需要 Docker，也不需要外部 MySQL。
 
 - [ ] **Step 2: 逐条走验收清单**
 
