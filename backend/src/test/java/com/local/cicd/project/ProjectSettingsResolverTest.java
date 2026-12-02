@@ -90,4 +90,37 @@ class ProjectSettingsResolverTest {
         assertThat(resolver.resolve(p, new RegistryView("registry.example.com", null)).imageRepo())
             .isEqualTo("registry.example.com/demo/shop-api");
     }
+
+    @Test
+    void blankValuesFallBackToConventions() {
+        Project p = minimal();
+        p.setDefaultBranch("  ");
+        p.setJarGlob("");
+        p.setBuildCommand("   ");
+        p.setModulePath(" ");
+        p.setComposePath("");
+        p.setDockerfilePath("  ");
+
+        ResolvedProjectSettings s = resolver.resolve(p, null);
+
+        assertThat(s.branch()).isEqualTo("main");
+        assertThat(s.jarGlob()).isEqualTo("target/*.jar");
+        assertThat(s.buildCommand())
+            .isEqualTo("mvn -B -DskipTests -Dfile.encoding=UTF-8 clean package");
+        assertThat(s.modulePath()).isNull();
+        assertThat(s.composeFileName()).isEqualTo("docker-compose.yml");
+        assertThat(s.dockerfilePath()).isEqualTo("Dockerfile");
+    }
+
+    @Test
+    void normalizesRegistryHost() {
+        Project p = minimal();
+
+        assertThat(resolver.resolve(p, new RegistryView("https://registry.example.com/", "team"))
+            .imageRepo())
+            .isEqualTo("registry.example.com/team/demo");
+        assertThat(resolver.resolve(p, new RegistryView("http://registry.example.com", null))
+            .imageRepo())
+            .isEqualTo("registry.example.com/demo/demo");
+    }
 }
