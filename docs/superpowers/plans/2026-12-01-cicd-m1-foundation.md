@@ -1001,7 +1001,10 @@ git commit -m "feat: AES-GCM 加密与脱敏工具"
 ```java
 package com.local.cicd.common;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -1010,8 +1013,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @AutoConfigureMockMvc
@@ -1030,11 +1036,81 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.message").value("no such thing"));
     }
 
+    @Test
+    void unknownPathIs404Not500() throws Exception {
+        mvc.perform(get("/definitely/not/here"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void unsupportedMethodIs405Not500() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .delete("/test/boom"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
+    void validationFailureIs400WithStableMessage() throws Exception {
+        mvc.perform(post("/test/validate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\",\"size\":0}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.message",
+                containsString("name")))
+            .andExpect(jsonPath("$.message",
+                containsString("size")));
+    }
+
+    @Test
+    void malformedJsonIs400Not500() throws Exception {
+        mvc.perform(post("/test/validate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{not json"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+    }
+
+    @Test
+    void wrongContentTypeIs415Not500() throws Exception {
+        mvc.perform(post("/test/validate")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("plain"))
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+    }
+
+    @Test
+    void unexpectedExceptionDoesNotLeakInternals() throws Exception {
+        mvc.perform(get("/test/explode"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+            .andExpect(jsonPath("$.message").value("服务器内部错误"))
+            .andExpect(jsonPath("$.message", not(containsString("hunter2"))));
+    }
+
+    record DemoRequest(
+        @jakarta.validation.constraints.NotBlank String name,
+        @jakarta.validation.constraints.Min(1) int size) {
+    }
+
     @RestController
     static class BoomController {
         @GetMapping("/test/boom")
         void boom() {
             throw ApiException.notFound("THING_NOT_FOUND", "no such thing");
+        }
+
+        @GetMapping("/test/explode")
+        void explode() {
+            throw new IllegalStateException("db password is hunter2");
+        }
+
+        @PostMapping(value = "/test/validate",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
+        void validate(@jakarta.validation.Valid @RequestBody DemoRequest request) {
         }
     }
 }
@@ -1061,6 +1137,12 @@ public class ApiException extends RuntimeException {
 
     public ApiException(HttpStatus status, String code, String message) {
         super(message);
+        this.status = status;
+        this.code = code;
+    }
+
+    public ApiException(HttpStatus status, String code, String message, Throwable cause) {
+        super(message, cause);
         this.status = status;
         this.code = code;
     }
@@ -1102,14 +1184,25 @@ public record ApiError(int status, String code, String message) {
 package com.local.cicd.common;
 
 import java.util.stream.Collectors;
+import com.local.cicd.config.ConfigRenderException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApi(ApiException e) {
@@ -1133,11 +1226,50 @@ public class GlobalExceptionHandler {
             .body(new ApiError(400, "RENDER_FAILED", e.getMessage()));
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(new ApiError(404, "NOT_FOUND", "资源不存在"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethod(HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+            .body(new ApiError(405, "METHOD_NOT_ALLOWED", "不支持的请求方法: " + e.getMethod()));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMediaType(HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+            .body(new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "不支持的 Content-Type"));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException e) {
+        return ResponseEntity.badRequest()
+            .body(new ApiError(400, "MALFORMED_JSON", "请求体无法解析"));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return ResponseEntity.badRequest()
+            .body(new ApiError(400, "INVALID_PARAMETER",
+                "参数 " + e.getName() + " 类型不正确"));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleStatus(ResponseStatusException e) {
+        int status = e.getStatusCode().value();
+        return ResponseEntity.status(status)
+            .body(new ApiError(status, "HTTP_" + status, e.getReason() == null
+                ? HttpStatus.valueOf(status).getReasonPhrase() : e.getReason()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception e) {
+        log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .body(new ApiError(500, "INTERNAL_ERROR", e.getClass().getSimpleName()
-                + ": " + e.getMessage()));
+            .body(new ApiError(500, "INTERNAL_ERROR", "服务器内部错误"));
     }
 }
 ```
@@ -4215,19 +4347,9 @@ public class RegistryController {
 }
 ```
 
-- [ ] **Step 6: 补 `MALFORMED_JSON` 错误码处理**
+- [ ] **Step 6: 确认 `MALFORMED_JSON` 已由 Task 4 提供**
 
-`GlobalExceptionHandler` 增加：
-
-```java
-@ExceptionHandler(HttpMessageNotReadableException.class)
-public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException e) {
-    return ResponseEntity.badRequest()
-        .body(new ApiError(400, "MALFORMED_JSON", "请求体无法解析: " + e.getMostSpecificCause().getMessage()));
-}
-```
-
-并加导入 `org.springframework.http.converter.HttpMessageNotReadableException`。
+`GlobalExceptionHandler` 在 Task 4 已经处理了 `HttpMessageNotReadableException`（返回 400 `MALFORMED_JSON`）。**本步骤不要重复添加处理器**——新增同名方法会导致编译失败。只需确认该处理器存在，然后直接进入 Step 7。
 
 - [ ] **Step 7: 运行确认通过**
 
