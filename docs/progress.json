@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-02",
-  "currentMilestone": "M2",
+  "currentMilestone": "M3（待开始）",
   "milestones": [
     {
       "id": "M1",
@@ -27,11 +27,11 @@
     {
       "id": "M2",
       "name": "执行层与 Git",
-      "status": "wip",
+      "status": "done",
       "summary": "进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送",
       "tasks": [
         { "id": 1, "name": "命令执行层", "status": "done", "commits": ["8f5bf8f","477aaaf","dbd9b03"], "note": "超时有界、快照杀树、argv/env 脱敏" },
-        { "id": 2, "name": "工具路径解析", "status": "done", "commits": ["847e592","1317d23"], "note": "trim 与 mvn 回退有断言；平台判断抽成 Platform" },
+        { "id": 2, "name": "工具路径解析", "status": "done", "commits": ["847e592","1317d23"], "note": "trim/mvn 回退有断言；Platform；Windows .cmd 显式包装" },
         { "id": 3, "name": "Maven 版本解析", "status": "done", "commits": ["f80ca38","bc482a1"], "note": "project 版本优先于 parent，空版本失败，XXE 禁用" },
         { "id": 4, "name": "tag 名与序号", "status": "done", "commits": ["2f8474c","00f316e"], "note": "单事务读+插避免间隙锁；只重试主键冲突" },
         { "id": 5, "name": "凭据与 git 工作区", "status": "done", "commits": ["aa18987","27adaee","4b1127a"], "note": "显式 ref 不回落；输出/argv 脱敏；鉴权只给联网命令" },
