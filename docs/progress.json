@@ -31,7 +31,7 @@
       "summary": "进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送",
       "tasks": [
         { "id": 1, "name": "命令执行层", "status": "done", "commits": ["8f5bf8f","477aaaf","dbd9b03"], "note": "超时有界、快照杀树、argv/env 脱敏" },
-        { "id": 2, "name": "工具路径解析", "status": "planned", "commits": [], "note": "git/mvn/docker 定位与覆盖配置" },
+        { "id": 2, "name": "工具路径解析", "status": "done", "commits": ["847e592"], "note": "空白视为未配置；Windows mvn 默认 mvn.cmd" },
         { "id": 3, "name": "Maven 版本解析", "status": "planned", "commits": [], "note": "pom 父链与 ${revision}" },
         { "id": 4, "name": "tag 名与序号", "status": "planned", "commits": [], "note": "项目+版本+当天自增" },
         { "id": 5, "name": "凭据与 git 工作区", "status": "planned", "commits": [], "note": "镜像缓存、克隆、分支回落" },
