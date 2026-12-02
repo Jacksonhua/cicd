@@ -12,6 +12,7 @@
   - Windows：`powershell -ExecutionPolicy Bypass -File scripts\build-progress.ps1`
   - Linux/macOS：`python3 scripts/build-progress.py`
 - 交付说明：`docs/M2-SUMMARY.md`；端到端走查：`docs/demo/m1-walkthrough.md`
+- Linux 上手清单：`docs/LINUX-SETUP.md`
 
 ## 环境要求
 
