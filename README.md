@@ -7,7 +7,7 @@
 
 **M1 配置域已完成（13/13，103 个测试）**，总进度 13/58。
 
-- 进展看板：`docs/progress.html`（打开即看）或 `docs/PROGRESS.md`
+- 进展看板：GitHub 上直接看 `docs/PROGRESS.md`；本地双击 `docs/progress.html` 看可视化看板（截图 `docs/progress.png`）
 - 单一数据源：`docs/progress.json`，改完运行 `scripts/build-progress.ps1` 重新生成两个视图
 - 端到端走查：`docs/demo/m1-walkthrough.md`
 
