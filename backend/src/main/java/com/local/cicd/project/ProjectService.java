@@ -4,6 +4,8 @@ import com.local.cicd.common.ApiException;
 import com.local.cicd.common.Slug;
 import com.local.cicd.project.dto.ProjectRequest;
 import java.util.List;
+import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,13 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProjectService {
 
     private final ProjectRepository repository;
+    private final JdbcTemplate jdbc;
 
-    public ProjectService(ProjectRepository repository) {
+    public ProjectService(ProjectRepository repository, JdbcTemplate jdbc) {
         this.repository = repository;
+        this.jdbc = jdbc;
     }
 
     @Transactional
     public Project create(ProjectRequest request) {
+        validateReferences(request);
         Project project = new Project();
         project.setSlug(uniqueSlug(Slug.from(request.name())));
         apply(project, request);
@@ -27,6 +32,7 @@ public class ProjectService {
     @Transactional
     public Project update(long id, ProjectRequest request) {
         Project project = get(id);
+        validateReferences(request);
         apply(project, request);
         return repository.save(project);
     }
@@ -39,7 +45,7 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public List<Project> list() {
-        return repository.findAll();
+        return repository.findAll(Sort.by("name"));
     }
 
     @Transactional
@@ -55,6 +61,23 @@ public class ProjectService {
             candidate = Slug.withSuffix(base, n);
         }
         return candidate;
+    }
+
+    private void validateReferences(ProjectRequest r) {
+        if (r.gitCredentialId() != null && !exists("git_credential", r.gitCredentialId())) {
+            throw ApiException.badRequest("PROJECT_REFERENCE_INVALID",
+                "凭证不存在: " + r.gitCredentialId());
+        }
+        if (r.registryId() != null && !exists("registry", r.registryId())) {
+            throw ApiException.badRequest("PROJECT_REFERENCE_INVALID",
+                "镜像仓库不存在: " + r.registryId());
+        }
+    }
+
+    private boolean exists(String table, long id) {
+        Integer count = jdbc.queryForObject(
+            "select count(*) from " + table + " where id = ?", Integer.class, id);
+        return count != null && count > 0;
     }
 
     private void apply(Project p, ProjectRequest r) {

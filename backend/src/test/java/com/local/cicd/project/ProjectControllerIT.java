@@ -88,6 +88,42 @@ class ProjectControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void rejectsUnknownGitCredential() throws Exception {
+        mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Bad Cred","repoUrl":"https://example.com/x.git","gitCredentialId":999}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("PROJECT_REFERENCE_INVALID"));
+    }
+
+    @Test
+    void rejectsUnknownRegistry() throws Exception {
+        mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Bad Registry","repoUrl":"https://example.com/x.git","registryId":999}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("PROJECT_REFERENCE_INVALID"));
+    }
+
+    @Test
+    void keepsSlugWhenProjectIsRenamed() throws Exception {
+        String body = mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+                .content(createBody("Foo")))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.slug").value("foo"))
+            .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(body.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mvc.perform(put("/api/projects/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content(createBody("Bar")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Bar"))
+            .andExpect(jsonPath("$.slug").value("foo"));
+    }
+
+    @Test
     void listsProjects() throws Exception {
         mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
                 .content(createBody("List A"))).andExpect(status().isCreated());
