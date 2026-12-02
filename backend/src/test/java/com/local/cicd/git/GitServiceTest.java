@@ -109,13 +109,17 @@ class GitServiceTest {
     void checksOutExplicitCommitSha() throws Exception {
         try (GitFixture fixture = GitFixture.create("2.0.0")) {
             Path home = Files.createTempDirectory("cicd-home-");
-            String sha = fixture.headSha();
+            String first = fixture.headSha();
+            fixture.commitFile("marker.txt", "second");
 
             CloneResult result = service(home).prepareWorkspace(
-                1L, "demo", fixture.remote.toString(), sha, null, GitAuth.none());
+                1L, "demo", fixture.remote.toString(), first, null, GitAuth.none());
 
-            assertThat(result.commitSha()).isEqualTo(sha);
+            assertThat(result.commitSha()).isEqualTo(first);
             assertThat(result.pomVersion()).isEqualTo("2.0.0");
+            assertThat(result.workspace().resolve("pom.xml")).exists();
+            // 显式 sha 必须真的检出该提交，不能用默认分支顶替
+            assertThat(result.workspace().resolve("marker.txt")).doesNotExist();
         }
     }
 
@@ -128,11 +132,27 @@ class GitServiceTest {
     }
 
     @Test
-    void stripsUserInfoFromRemoteUrl() {
+    void httpsCredentialsProduceAuthorizationHeader() {
+        assertThat(GitService.authArgs(new GitAuth(CredentialType.HTTPS_TOKEN, "u", "t")))
+            .isNotEmpty()
+            .anyMatch(arg -> arg.startsWith("http.extraHeader=Authorization: Basic "));
+    }
+
+    @Test
+    void stripsUserInfoOnlyForHttpRemoteUrls() {
         assertThat(GitService.stripUserInfo("https://u:p@host/x.git"))
             .isEqualTo("https://host/x.git");
+        assertThat(GitService.stripUserInfo("http://u:p@host/x.git"))
+            .isEqualTo("http://host/x.git");
         assertThat(GitService.stripUserInfo("https://host/x.git"))
             .isEqualTo("https://host/x.git");
+        // SSH 的 git@ 是用户名，剥掉会导致第二次 fetch 认证失败
+        assertThat(GitService.stripUserInfo("ssh://git@github.com/org/repo.git"))
+            .isEqualTo("ssh://git@github.com/org/repo.git");
+        assertThat(GitService.stripUserInfo("git@github.com:org/repo.git"))
+            .isEqualTo("git@github.com:org/repo.git");
+        assertThat(GitService.stripUserInfo("file:///srv/repo.git"))
+            .isEqualTo("file:///srv/repo.git");
     }
 
     @Test
@@ -158,6 +178,11 @@ class GitServiceTest {
 
         assertThatThrownBy(() -> service(home).prepareWorkspace(
             1L, "..", "https://example.invalid/x.git", null, null, GitAuth.none()))
-            .isInstanceOf(GitException.class);
+            .isInstanceOf(GitException.class)
+            .hasMessageContaining("非法的项目标识");
+
+        // 越界在创建任何目录/发起克隆之前就被拦住
+        assertThat(home.resolve("workspaces")).doesNotExist();
+        assertThat(home.resolve("repos")).doesNotExist();
     }
 }

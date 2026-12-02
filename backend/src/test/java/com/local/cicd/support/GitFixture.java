@@ -44,6 +44,17 @@ public final class GitFixture implements AutoCloseable {
         return exec(seed, "git", "rev-parse", "HEAD").trim();
     }
 
+    /** 追加一个提交并推送，返回新提交的 sha。 */
+    public String commitFile(String name, String content)
+            throws IOException, InterruptedException {
+        Files.writeString(seed.resolve(name), content, StandardCharsets.UTF_8);
+        exec(seed, "git", "add", ".");
+        exec(seed, "git", "-c", "user.name=fixture", "-c", "user.email=fixture@local",
+            "commit", "-m", "fixture: " + name);
+        exec(seed, "git", "push");
+        return exec(seed, "git", "rev-parse", "HEAD").trim();
+    }
+
     /** 供测试在 seed 仓库里追加提交，避免每个用例自己拼 ProcessBuilder。 */
     public String exec(Path workDir, String... argv) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(List.of(argv));

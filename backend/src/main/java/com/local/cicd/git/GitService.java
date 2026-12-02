@@ -31,8 +31,8 @@ public class GitService {
 
     private static final Duration GIT_TIMEOUT = Duration.ofMinutes(10);
     private static final List<String> DEFAULT_BRANCHES = List.of("main", "master");
-    private static final Pattern URL_USERINFO =
-        Pattern.compile("([A-Za-z][A-Za-z0-9+.\\-]*://)[^/@\\s]+@");
+    private static final Pattern HTTP_USERINFO =
+        Pattern.compile("^(https?://)[^/@\\s]+@", Pattern.CASE_INSENSITIVE);
 
     private final CommandRunner runner;
     private final CommandResolver resolver;
@@ -89,6 +89,8 @@ public class GitService {
         // 半途失败的镜像目录不可用，只有 HEAD 存在才算可用镜像
         boolean existed = Files.isRegularFile(mirror.resolve("HEAD"));
         if (!existed) {
+            // 清掉半成品，否则残留目录会让后续每次构建都在 clone 处失败
+            deleteRecursively(mirror);
             createDirectories(mirror.getParent());
             exec(networkGit(home, auth, "clone", "--mirror", repoUrl, mirror.toString()),
                 "镜像仓库克隆失败: " + slug);
@@ -161,12 +163,16 @@ public class GitService {
         return List.of("-c", "http.extraHeader=Authorization: Basic " + token);
     }
 
-    /** 剥掉 URL 里的 userinfo，写进 .git/config 的地址不得带 token。 */
+    /**
+     * 只对 http(s) URL 剥掉 userinfo：token 只会出现在这里。
+     * {@code ssh://git@host}、{@code git@host:path}、{@code file://} 原样返回，
+     * 否则会连 SSH 用户名一起丢掉，导致下次 fetch 才认证失败。
+     */
     static String stripUserInfo(String url) {
         if (url == null) {
             return null;
         }
-        return URL_USERINFO.matcher(url).replaceAll("$1");
+        return HTTP_USERINFO.matcher(url).replaceAll("$1");
     }
 
     private CommandResult exec(CommandSpec spec, String failureMessage) {
