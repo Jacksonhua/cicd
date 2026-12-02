@@ -3800,7 +3800,7 @@ const preview: PreviewResponse = {
       format: 'ENV',
       anchor: 'DEPLOY',
       targetPath: '.env',
-      content: 'APP_PORT=8080\nSPRING_DATASOURCE_PASSWORD=********\n',
+      content: 'APP_PORT=8080\nSPRING_DATASOURCE_PASSWORD="********"\n',
     },
   ],
 }
@@ -3813,7 +3813,7 @@ describe('PreviewDrawer', () => {
     expect(screen.getByText('registry.example.com/team/order-service')).toBeInTheDocument()
     expect(screen.getByText('DEPLOY · 阶段 6 渲染 → 部署目录')).toBeInTheDocument()
     expect(screen.getByText('BUILD · 阶段 1 渲染 → 构建工作区')).toBeInTheDocument()
-    expect(screen.getByText(/SPRING_DATASOURCE_PASSWORD=\*{8}/)).toBeInTheDocument()
+    expect(screen.getByText(/SPRING_DATASOURCE_PASSWORD="\*{8}"/)).toBeInTheDocument()
     expect(screen.getByText('{CICD_HOME}/deploy/order-service')).toBeInTheDocument()
   })
 

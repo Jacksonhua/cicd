@@ -19,6 +19,7 @@
 - 所有 `target_path` 必须经 `PathGuard.resolveInside`；越界抛 `ApiException.badRequest("INVALID_PATH", ...)`（复用 M1 错误码，不新增）
 - 生成的文件一律 **UTF-8 + LF**：显式使用 `"\n"`，禁止 `System.lineSeparator()`，禁止依赖平台默认换行（Windows 上写出的 `.env`/yml 若带 CRLF，compose 与容器内程序都可能读出脏值）
 - 敏感变量（`isSecret=true`）在**生成的文件里写真实值**；脱敏只作用于日志、SSE、预览与 `deploy_record` 快照（`Masker.MASK` = 8 个 `*`）。文件里写占位符会直接破坏配置
+- **脱敏内容是"先掩码再渲染"的结果**，不是"渲染真值再字符串替换"。因此快照里 `.env` 是 `KEY="********"`、YAML 是 `key: '********'`（`*` 是 YAML 别名符号，必然加引号）；断言按这个形态写，禁止为了断言好看去改渲染器
 - 阶段失败用**抛异常**表达（共享契约的 `StageResult` 只有 `ok` / `warning` / `skipped`），异常消息里带 `exit=N`；`build_stage.exit_code` 落库由 M3 执行器负责，本阶段不新增接口
 - 不自动回滚、不做远程服务器部署、不做滚动升级/蓝绿/多副本编排、不生成 compose 内容
 - 阶段接口的包名按 M3 假设为 `com.local.cicd.build`（`Stage`、`StageType`、`StageResult`、`BuildContext`、`BuildLog`、`StageStatus`）。若 M3 落在别的包，只改 `import`
@@ -1051,7 +1052,7 @@ class DeployConfigWriterTest {
         assertThat(files).hasSize(1);
         assertThat(files.get(0).targetPath()).isEqualTo("config/application-prod.yml");
         assertThat(files.get(0).maskedContent())
-            .contains("password: ********")
+            .contains("password: '********'")
             .doesNotContain("db-pass");
     }
 
@@ -1266,7 +1267,7 @@ class EnvFileWriterTest {
             SPRING_DATASOURCE_PASSWORD=db-pass
             SPRING_PROFILES_ACTIVE=prod
             """);
-        assertThat(env.maskedContent()).contains("SPRING_DATASOURCE_PASSWORD=********");
+        assertThat(env.maskedContent()).contains("SPRING_DATASOURCE_PASSWORD=\"********\"");
     }
 
     @Test
@@ -1730,7 +1731,7 @@ class PrepareStageIT extends AbstractIntegrationTest {
         assertThat(record.getStatus()).isEqualTo(DeployStatus.PREPARED);
         assertThat(record.getImageRef()).isEqualTo("demo:v1.0.0-000101-01");
         assertThat(record.getConfigSnapshot())
-            .contains("SPRING_DATASOURCE_PASSWORD=********")
+            .contains("SPRING_DATASOURCE_PASSWORD=\"********\"")
             .contains("### config/application-prod.yml")
             .doesNotContain("db-pass");
         assertThat(record.getComposeSnapshot()).contains("image: demo:1");

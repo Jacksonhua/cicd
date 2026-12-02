@@ -2928,14 +2928,6 @@ class EnvRendererTest {
     }
 
     @Test
-    void leavesMaskedValueUnquoted() {
-        // 预览里的 ******** 必须与文档/视觉稿一致，不带引号
-        assertThat(renderer.render(null, List.of(
-            new RenderedVariable("db.password", "********", true))))
-            .isEqualTo("DB_PASSWORD=********\n");
-    }
-
-    @Test
     void rejectsKeyCollisionAfterConversion() {
         assertThatThrownBy(() -> renderer.render(null, List.of(
             new RenderedVariable("app.name", "a", false),
@@ -3157,7 +3149,7 @@ import java.util.regex.Pattern;
 
 public class EnvRenderer implements ConfigRenderer {
 
-    private static final Pattern SAFE_VALUE = Pattern.compile("^[A-Za-z0-9_./:@+,=~*-]*$");
+    private static final Pattern SAFE_VALUE = Pattern.compile("^[A-Za-z0-9_./:@+,=~-]*$");
 
     @Override
     public String render(String template, List<RenderedVariable> variables) {
@@ -3967,7 +3959,7 @@ class PreviewControllerIT extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.settings.imageRepo").value("preview-app"))
             .andExpect(jsonPath("$.files.length()").value(2))
             .andExpect(jsonPath("$.files[0].content",
-                containsString("SPRING_DATASOURCE_PASSWORD=********")))
+                containsString("SPRING_DATASOURCE_PASSWORD=\"********\"")))
             .andExpect(jsonPath("$.files[0].content", not(containsString("real-secret"))))
             .andReturn().getResponse().getContentAsString();
 

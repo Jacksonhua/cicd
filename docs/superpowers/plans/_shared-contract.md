@@ -212,6 +212,7 @@ M3 负责把 `tag-timezone` 接入 `CicdProperties`（M1/M2 的构造是 `CicdPr
 ## 9. 已知跨阶段约束
 
 - **敏感变量的读写在前后端之间必须显式**：GET 永远不返回敏感值（只回 `hasValue`），前端编辑时必须让用户重新输入；如果请求里 `value` 等于脱敏占位符 `********`，服务端必须拒绝 400 `SECRET_PLACEHOLDER_REJECTED`，绝不允许把占位符写进库。
+- **脱敏占位符是普通值，按各格式规则转义**：`.env` 里是 `SPRING_DATASOURCE_PASSWORD="********"`，YAML 里是 `password: '********'`（`*` 是别名符号，必须加引号），自定义模板里是 `********`。**不要**为了"看起来一致"去改渲染器的 `SAFE_VALUE` 或引号规则——YAML 侧无论如何都会加引号，改渲染器只会让序列化对真实值也变形。所有断言按上述实际形态写。
 - **slug 是不可变身份键**：创建时由项目名生成并去重（`-2`、`-3`…），此后 `PUT /api/projects/{id}` 即使改 `name` 也不改 slug。`deploy/{slug}`、`repos/{slug}`、镜像路径都以 slug 为准，改名不得搬目录。前端把 slug 当只读字段展示，不要放进可编辑表单。
 - **slug 长度按 code point 计（上限 64）**，不是 UTF-16 单元。`Slug.from`/`withSuffix` 保证 `codePointCount(0, length) <= 64`；对含增补平面字符的字符串，Java `.length()` 可能为 128。下游不要用 `.length() <= 64` 或其他字节限制去二次校验。
 - **Docker 镜像名必须是 ASCII**（`[a-z0-9][a-z0-9._/-]*`）。项目 slug 允许中文（`订单服务`），所以当 `imageName` 为空、仓库也没有命名空间时，M4 不能直接拿 slug 当镜像名。规则：镜像名优先用 `imageName`；为空且 slug 含非 ASCII 时，M4 必须直接失败并提示"请为该项目的镜像名填写 ASCII 名称"，不要静默替换成拼音或哈希。M1 的解析预览应把这条作为可见告警。
