@@ -67,4 +67,14 @@ class CommandSpecTest {
 
         assertThat(spec.env()).isEmpty();
     }
+
+    @Test
+    void toStringDoesNotLeakEnvValues() {
+        CommandSpec spec = CommandSpec.of(Path.of("."), "git", "clone", "https://x/y.git")
+            .withEnv(Map.of("DB_PASSWORD", "hunter2", "TOKEN", "abc123"));
+
+        assertThat(spec.toString())
+            .contains("DB_PASSWORD", "TOKEN")
+            .doesNotContain("hunter2", "abc123");
+    }
 }

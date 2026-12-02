@@ -86,4 +86,10 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
         }
         return false;
     }
+
+    @Override
+    public String toString() {
+        // record 默认 toString 会打印 argv 与 env 的值；只暴露脱敏后的命令和 env 键名
+        return describe() + " env=" + env.keySet().stream().sorted().toList();
+    }
 }
