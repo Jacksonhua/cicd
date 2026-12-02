@@ -1260,10 +1260,25 @@ class GitServiceTest {
                 .directory(fixture.seed.toFile()).start().waitFor();
 
             Path home = Files.createTempDirectory("cicd-home-");
+            // ref 为 null 才走默认分支回落：main 不存在时用 master
             CloneResult result = service(home).prepareWorkspace(
-                1L, "demo", fixture.remote.toString(), "main", null, GitAuth.none());
+                1L, "demo", fixture.remote.toString(), null, null, GitAuth.none());
 
             assertThat(result.pomVersion()).isEqualTo("1.0.0");
+        }
+    }
+
+    @Test
+    void explicitMissingBranchFailsInsteadOfFallingBack() throws Exception {
+        try (GitFixture fixture = GitFixture.create("1.0.0")) {
+            Path home = Files.createTempDirectory("cicd-home-");
+            GitService git = service(home);
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                    git.prepareWorkspace(1L, "demo", fixture.remote.toString(),
+                        "develop", null, GitAuth.none()))
+                .isInstanceOf(GitException.class)
+                .hasMessageContaining("origin/develop");
         }
     }
 
@@ -1432,11 +1447,14 @@ public class GitService {
                 "checkout", "--detach", ref).withTimeout(CLONE_TIMEOUT), "checkout 失败: " + ref);
             return;
         }
+        // 显式 ref 不回落：用户写了 develop，远端没有就必须失败，不能静默构建 main
         List<String> candidates = new ArrayList<>();
         if (ref != null && !ref.isBlank()) {
             candidates.add("origin/" + ref);
+            candidates.add(ref);
+        } else {
+            BRANCH_FALLBACKS.forEach(b -> candidates.add("origin/" + b));
         }
-        BRANCH_FALLBACKS.forEach(b -> candidates.add("origin/" + b));
 
         GitException last = null;
         for (String candidate : candidates) {
