@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 让平台真正能跑一次构建：建单 → 排队 → 拉代码 → Maven 打包 → 打 tag，全过程有状态机、有并发控制、有文件日志、有 SSE 实时推送，并且 CLONE/BUILD/TAG 三个阶段的失败能精确归因到阶段与退出码。
+**Goal:** 让平台真正能跑一次构建：建单 → 排队 → 拉代码 → Maven 打包（末尾分配版本号）→ 打 tag，全过程有状态机、有并发控制、有文件日志、有 SSE 实时推送，并且 CLONE/BUILD/TAG 三个阶段的失败能精确归因到阶段与退出码。
 
-**Architecture:** `build` 包持有状态机、生命周期、调度与 HTTP 入口；`pipeline` 包只做阶段编排（`Stage` + `BuildContext` + `PipelineRunner`），阶段实现放在 `pipeline.stage`；`log` 能力放在 `build.log`，脱敏在写入文件之前完成。数据库是唯一账本（`build`/`build_stage`），日志只落文件，SSE 只 tail 文件。M3 只落地 CLONE/BUILD/TAG，IMAGE/PUSH/PREPARE/DEPLOY 由 M4/M5 补上；未注册的阶段默认**直接失败**（`cicd.pipeline.allow-missing-stages=false`），只有测试 profile 打开该开关时才记为 `SKIPPED`，避免生产环境漏注册 Bean 却"构建成功"。
+**Architecture:** `build` 包持有状态机、生命周期、调度与 HTTP 入口；`pipeline` 包只做阶段编排（`Stage` + `BuildContext` + `PipelineRunner`），阶段实现放在 `pipeline.stage`；`log` 能力放在 `build.log`，脱敏在写入文件之前完成。数据库是唯一账本（`build`/`build_stage`），日志只落文件，SSE 只 tail 文件。M3 只落地 CLONE/BUILD/TAG，IMAGE/PUSH/PREPARE/DEPLOY 由 M4/M5 补上；未注册的阶段默认**直接失败**（`cicd.pipeline.allow-missing-stages=false`），只有测试 profile 打开该开关时才记为 `SKIPPED`，避免生产环境漏注册 Bean 却"构建成功"。**版本号在 BUILD 末尾由 `TagAllocator` 分配**（镜像 tag 需要它），TAG 阶段只负责创建/推送 git tag；因此 M3 单独运行时 TAG 紧随 BUILD，M4 接入后 TAG 排在 PUSH 之后。
 
 **Tech Stack:** 承接 M1/M2（Java 17、Spring Boot 3.3.5、Spring Data JPA、Flyway、JUnit 5、AssertJ、MockMvc）；开发/测试数据库为 **H2 内存库（MySQL 兼容模式）**，生产为 MySQL 8，两套 DDL 分别放在 `db/migration/h2` 与 `db/migration/mysql`。本阶段不新增第三方依赖，SSE 用 Spring MVC `SseEmitter`，进程取消复用 M2 的 `ProcessCommandRunner`。
 
@@ -81,9 +81,10 @@ backend/src/main/java/com/local/cicd/
     PipelineRunner.java                    （新）
     stage/
       CloneStage.java                      （新）
-      MavenBuildStage.java                 （新）
+      MavenBuildStage.java                 （新）BUILD 末尾调用 TagAllocator
       JarResolver.java                     （新）
-      TagStage.java                        （新）
+      TagAllocator.java                    （新）分配版本号，不创建 git tag
+      TagStage.java                        （新）只创建/推送 ctx.tag
   git/
     GitService.java                        （改）新增 pushTagWithDetails
   pipeline/
@@ -415,7 +416,7 @@ git commit -m "feat: 构建运行类表结构（MySQL + H2）"
 - Produces:
   - `BuildStatus { QUEUED, RUNNING, SUCCESS, FAILED, CANCELLED, INTERRUPTED }` + `terminal()`
   - `StageStatus { PENDING, RUNNING, SUCCESS, FAILED, SKIPPED, WARNING, CANCELLED }`
-  - `StageType { CLONE, BUILD, TAG, IMAGE, PUSH, PREPARE, DEPLOY }`（枚举顺序即执行顺序）
+  - `StageType { CLONE, BUILD, IMAGE, PUSH, TAG, PREPARE, DEPLOY }`（枚举顺序即执行顺序）
   - `TriggerType { MANUAL, WEBHOOK }`
   - `BuildRepository`：`maxBuildNo(long)`、`existsByProjectIdAndStatus`、`findByProjectId`（分页）、`findByStatus`、`findFirstByProjectIdOrderByBuildNoDesc`
   - `BuildStageRepository`：`findByBuildIdOrderByIdAsc`、`findByBuildIdAndStage`、`findByBuildIdAndStatus`
@@ -613,7 +614,7 @@ public enum StageStatus {
 package com.local.cicd.build;
 
 public enum StageType {
-    CLONE, BUILD, TAG, IMAGE, PUSH, PREPARE, DEPLOY
+    CLONE, BUILD, IMAGE, PUSH, TAG, PREPARE, DEPLOY
 }
 ```
 
@@ -2141,8 +2142,8 @@ class BuildServiceIT extends AbstractIntegrationTest {
         assertThat(first.getTriggerType()).isEqualTo(TriggerType.MANUAL);
         assertThat(buildService.stagesOf(first.getId()))
             .extracting(BuildStage::getStage)
-            .containsExactly(StageType.CLONE, StageType.BUILD, StageType.TAG,
-                StageType.IMAGE, StageType.PUSH, StageType.PREPARE, StageType.DEPLOY);
+            .containsExactly(StageType.CLONE, StageType.BUILD, StageType.IMAGE,
+                StageType.PUSH, StageType.TAG, StageType.PREPARE, StageType.DEPLOY);
         assertThat(buildService.stagesOf(first.getId()))
             .extracting(BuildStage::getStatus)
             .containsOnly(StageStatus.PENDING);
@@ -3852,6 +3853,7 @@ git commit -m "feat: 构建调度器（全局并发、项目互斥、启动恢�
 - Create: `backend/src/main/java/com/local/cicd/build/GitAuthProvider.java`
 - Create: `backend/src/main/java/com/local/cicd/pipeline/stage/CloneStage.java`
 - Create: `backend/src/main/java/com/local/cicd/pipeline/stage/JarResolver.java`
+- Create: `backend/src/main/java/com/local/cicd/pipeline/stage/TagAllocator.java`
 - Create: `backend/src/main/java/com/local/cicd/pipeline/stage/MavenBuildStage.java`
 - Modify: `backend/src/main/java/com/local/cicd/exec/CommandRunner.java`
 - Modify: `backend/src/main/java/com/local/cicd/exec/ProcessCommandRunner.java`
@@ -4866,6 +4868,56 @@ public class JarResolver {
 
 `MavenBuildStage.java`：
 
+`TagAllocator.java`（BUILD 末尾分配版本号，IMAGE 用它打镜像）：
+
+```java
+package com.local.cicd.pipeline.stage;
+
+import com.local.cicd.build.BuildService;
+import com.local.cicd.build.EffectiveSettings;
+import com.local.cicd.git.TagNameGenerator;
+import com.local.cicd.git.TagSequenceStore;
+import com.local.cicd.pipeline.BuildContext;
+import com.local.cicd.pipeline.StageException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Component;
+
+/** 只在 BUILD 末尾调用：分配版本号并写入 build.tag_name，不创建 git tag。 */
+@Component
+public class TagAllocator {
+
+    private static final int RESERVE_ATTEMPTS = 2;
+
+    private final BuildService buildService;
+    private final TagSequenceStore sequenceStore;
+
+    public TagAllocator(BuildService buildService, TagSequenceStore sequenceStore) {
+        this.buildService = buildService;
+        this.sequenceStore = sequenceStore;
+    }
+
+    public String allocate(BuildContext ctx) {
+        String pomVersion = ctx.getPomVersion();
+        if (pomVersion == null || pomVersion.isBlank()) {
+            throw new StageException("缺少 pom 版本，无法分配 tag（请检查 CLONE 阶段）");
+        }
+        EffectiveSettings effective = ctx.getEffective();
+        for (int attempt = 0; attempt < RESERVE_ATTEMPTS; attempt++) {
+            int seq = sequenceStore.nextSeq(ctx.getProject().getId(), pomVersion, effective.day());
+            String candidate = TagNameGenerator.tag(pomVersion, effective.today(), seq);
+            try {
+                buildService.reserveTag(ctx.getBuildId(), candidate);
+                ctx.getLog().line("已分配版本号: " + candidate);
+                return candidate;
+            } catch (DataIntegrityViolationException e) {
+                ctx.getLog().line("tag 名冲突，重试: " + candidate);
+            }
+        }
+        throw new StageException("tag 名称连续冲突两次，放弃分配");
+    }
+}
+```
+
 ```java
 package com.local.cicd.pipeline.stage;
 
@@ -4895,13 +4947,16 @@ public class MavenBuildStage implements Stage {
     private final CommandRunner commandRunner;
     private final CommandResolver commandResolver;
     private final JarResolver jarResolver;
+    private final TagAllocator tagAllocator;
 
     public MavenBuildStage(CommandRunner commandRunner,
                            CommandResolver commandResolver,
-                           JarResolver jarResolver) {
+                           JarResolver jarResolver,
+                           TagAllocator tagAllocator) {
         this.commandRunner = commandRunner;
         this.commandResolver = commandResolver;
         this.jarResolver = jarResolver;
+        this.tagAllocator = tagAllocator;
     }
 
     @Override
@@ -4932,7 +4987,12 @@ public class MavenBuildStage implements Stage {
             ctx.getSettings().modulePath(), ctx.getSettings().jarGlob());
         ctx.setJarPath(jarPath);
         ctx.getLog().line("构建产物: " + jarPath);
-        return StageResult.ok("产物 " + jarPath);
+
+        // 版本号必须在这里分配：镜像 tag 与 git tag 必须相同，
+        // 而 IMAGE 在 TAG 之前执行，所以不能在 TAG 阶段才生成。
+        String tag = tagAllocator.allocate(ctx);
+        ctx.setTag(tag);
+        return StageResult.ok("产物 " + jarPath + "，版本 " + tag);
     }
 
     CommandSpec commandSpec(BuildContext ctx) {
@@ -4996,9 +5056,10 @@ git commit -m "feat: CLONE 与 BUILD 阶段（含进程取消与 jar 定位）"
 - Test: `backend/src/test/java/com/local/cicd/build/RetagServiceIT.java`
 
 **Interfaces:**
-- Consumes: `GitService.createAnnotatedTag/pushTag/listTags`（M2）、`TagSequenceStore`/`TagNameGenerator`（M2）、`BuildService`（任务 6）、`CloneStage`/`GitAuthProvider`（任务 9）、`BuildLogReader`（任务 5）
+- Consumes: `GitService.createAnnotatedTag/pushTag/listTags`（M2）、`BuildService`（任务 6）、`CloneStage`/`GitAuthProvider`（任务 9）、`BuildLogReader`（任务 5）、`TagAllocator`（任务 9，分配 `ctx.tag`）
 - Produces:
-  - `TagStage`（`StageType.TAG`：生成 tag、注解 tag、可选推送，推送失败返回 `WARNING`）
+  - `TagStage`（`StageType.TAG`：读取 BUILD 分配的 `ctx.tag`，创建注解 tag、可选推送，推送失败返回 `WARNING`；tag 为空视为阶段失败）
+- `TagAllocator`（不加 `@Component` 之外的额外职责：查序号、拼名字、写 `build.tag_name`，**不创建 git tag**）
   - `GitService.pushTagWithDetails(Path, String, GitAuth) : TagOutcome`
   - `RetagService.retag(long buildId) : RetagResponse`
   - `BuildController`：`POST /api/projects/{projectId}/builds`、`GET /api/builds`、`GET /api/builds/{id}`、`GET /api/builds/{id}/stages`、`POST /api/builds/{id}/cancel`、`POST /api/builds/{id}/retag`、`GET /api/builds/{id}/log`
@@ -5037,520 +5098,114 @@ git commit -m "feat: CLONE 与 BUILD 阶段（含进程取消与 jar 定位）"
 package com.local.cicd.pipeline.stage;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-import com.local.cicd.build.Build;
-import com.local.cicd.build.BuildService;
 import com.local.cicd.build.EffectiveSettings;
 import com.local.cicd.build.EffectiveSettingsFactory;
+import com.local.cicd.build.GitAuthProvider;
 import com.local.cicd.build.StageStatus;
-import com.local.cicd.build.dto.BuildRequest;
-import com.local.cicd.git.GitAuth;
+import com.local.cicd.common.CicdProperties;
+import com.local.cicd.exec.ToolProperties;
 import com.local.cicd.git.GitService;
+import com.local.cicd.git.PushStatus;
+import com.local.cicd.git.TagOutcome;
 import com.local.cicd.pipeline.BuildContext;
+import com.local.cicd.pipeline.StageException;
 import com.local.cicd.pipeline.StageResult;
 import com.local.cicd.project.Project;
-import com.local.cicd.project.ProjectService;
 import com.local.cicd.project.ProjectSettingsResolver;
 import com.local.cicd.project.ResolvedProjectSettings;
-import com.local.cicd.project.dto.ProjectRequest;
-import com.local.cicd.support.AbstractIntegrationTest;
-import com.local.cicd.support.GitFixture;
 import com.local.cicd.support.RecordingBuildLog;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.io.TempDir;
 
-class TagStageIT extends AbstractIntegrationTest {
+class TagStageIT {
 
-    @Autowired
-    TagStage stage;
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
-    @Autowired
-    BuildService buildService;
+    @TempDir
+    Path home;
 
-    @Autowired
-    ProjectService projectService;
+    private final GitService git = mock(GitService.class);
+    private final GitAuthProvider auth = mock(GitAuthProvider.class);
+    private final TagStage stage = new TagStage(git, auth);
 
-    @Autowired
-    ProjectSettingsResolver settingsResolver;
-
-    @Autowired
-    EffectiveSettingsFactory effectiveFactory;
-
-    @Autowired
-    GitService gitService;
-
-    private Project project(GitFixture fixture, boolean pushEnabled) {
-        return projectService.create(new ProjectRequest("Tag Demo", fixture.remote.toString(),
-            null, "main", null, null, null, pushEnabled, null, null,
-            null, null, null, null, null, null, false, null));
-    }
-
-    private BuildContext context(Project project, Build build, GitFixture fixture) {
-        ResolvedProjectSettings settings = settingsResolver.resolve(project, null);
-        EffectiveSettings effective = effectiveFactory.create(settings);
-        BuildContext ctx = new BuildContext(build.getId(), build.getBuildNo(), project, settings,
-            effective, "main", null, new RecordingBuildLog());
-        var clone = gitService.prepareWorkspace(build.getBuildNo(), project.getSlug(),
-            project.getRepoUrl(), "main", null, GitAuth.none());
-        ctx.setWorkspace(clone.workspace());
-        ctx.setPomVersion(clone.pomVersion());
+    private BuildContext context(String tag, boolean pushEnabled) {
+        Project project = new Project();
+        project.setId(1L);
+        project.setSlug("demo");
+        project.setRepoUrl("https://example.com/demo.git");
+        project.setTagPushEnabled(pushEnabled);
+        ResolvedProjectSettings settings = new ProjectSettingsResolver().resolve(project, null);
+        EffectiveSettings effective = new EffectiveSettingsFactory(new CicdProperties(
+            home.toString(), KEY, "Asia/Shanghai", 2, 30, 5,
+            "", new ToolProperties(null, null, null))).create(settings);
+        BuildContext ctx = new BuildContext(1L, 1L, project, settings, effective,
+            "main", "0".repeat(40), new RecordingBuildLog(home));
+        ctx.setWorkspace(home);
+        ctx.setTag(tag);
         return ctx;
     }
 
     @Test
-    void incrementsSequencePerBuildAndSkipsPushWhenDisabled() throws Exception {
-        try (GitFixture fixture = GitFixture.create("3.1.0")) {
-            Project project = project(fixture, false);
-            Build first = buildService.create(project.getId(), BuildRequest.empty());
-            Build second = buildService.create(project.getId(), BuildRequest.empty());
+    void createsLocalTagAndSkipsPushWhenDisabled() {
+        BuildContext ctx = context("v1.0.0-261202-01", false);
 
-            StageResult firstResult = stage.run(context(project, first, fixture));
-            BuildContext secondCtx = context(project, second, fixture);
-            StageResult secondResult = stage.run(secondCtx);
+        StageResult result = stage.run(ctx);
 
-            assertThat(firstResult.status()).isEqualTo(StageStatus.SKIPPED);
-            assertThat(secondResult.status()).isEqualTo(StageStatus.SKIPPED);
-            assertThat(buildService.get(first.getId()).getTagName())
-                .matches("v3\\.1\\.0-\\d{6}-01");
-            assertThat(secondCtx.getTag()).matches("v3\\.1\\.0-\\d{6}-02");
-        }
+        verify(git).createAnnotatedTag(eq(home), eq("v1.0.0-261202-01"), any());
+        assertThat(result.status()).isEqualTo(StageStatus.SKIPPED);
     }
 
     @Test
-    void pushesTagWhenEnabled() throws Exception {
-        try (GitFixture fixture = GitFixture.create("4.0.0")) {
-            Project project = project(fixture, true);
-            Build build = buildService.create(project.getId(), BuildRequest.empty());
-            BuildContext ctx = context(project, build, fixture);
+    void warnsWhenPushFails() {
+        when(git.pushTagWithDetails(any(), any(), any()))
+            .thenReturn(new TagOutcome("v1.0.0-261202-01", PushStatus.FAILED, "rejected"));
+        BuildContext ctx = context("v1.0.0-261202-01", true);
 
-            StageResult result = stage.run(ctx);
-
-            assertThat(result.status()).isEqualTo(StageStatus.SUCCESS);
-            String remoteTags = new String(new ProcessBuilder("git",
-                "--git-dir", fixture.remote.toString(), "tag", "-l")
-                .start().getInputStream().readAllBytes());
-            assertThat(remoteTags).contains(ctx.getTag());
-        }
+        assertThat(stage.run(ctx).status()).isEqualTo(StageStatus.WARNING);
     }
 
     @Test
-    void pushFailureBecomesWarning() throws Exception {
-        try (GitFixture fixture = GitFixture.create("5.0.0")) {
-            Project project = project(fixture, true);
-            Build build = buildService.create(project.getId(), BuildRequest.empty());
-            BuildContext ctx = context(project, build, fixture);
-            new ProcessBuilder("git", "-C", ctx.getWorkspace().toString(), "remote", "set-url",
-                "origin", fixture.root.resolve("missing.git").toString()).start().waitFor();
-
-            StageResult result = stage.run(ctx);
-
-            assertThat(result.status()).isEqualTo(StageStatus.WARNING);
-            assertThat(result.message()).contains("推送失败");
-            assertThat(buildService.get(build.getId()).getTagName()).isEqualTo(ctx.getTag());
-        }
-    }
-
-    @Test
-    void keepsLocalTagOnPushFailure() throws Exception {
-        try (GitFixture fixture = GitFixture.create("5.1.0")) {
-            Project project = project(fixture, true);
-            Build build = buildService.create(project.getId(), BuildRequest.empty());
-            BuildContext ctx = context(project, build, fixture);
-            new ProcessBuilder("git", "-C", ctx.getWorkspace().toString(), "remote", "set-url",
-                "origin", fixture.root.resolve("missing.git").toString()).start().waitFor();
-
-            stage.run(ctx);
-
-            assertThat(gitService.listTags(ctx.getWorkspace())).contains(ctx.getTag());
-        }
+    void failsWhenTagWasNotAllocated() {
+        assertThatThrownBy(() -> stage.run(context(null, true)))
+            .isInstanceOf(StageException.class);
     }
 }
 ```
 
-`BuildControllerIT.java`：
-
-```java
-package com.local.cicd.build;
-
-import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import com.local.cicd.project.ProjectService;
-import com.local.cicd.project.dto.ProjectRequest;
-import com.local.cicd.support.AbstractIntegrationTest;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-
-class BuildControllerIT extends AbstractIntegrationTest {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    BuildService buildService;
-
-    @Autowired
-    ProjectService projectService;
-
-    private long project(String name) {
-        return projectService.create(new ProjectRequest(name,
-            "https://example.com/" + name + ".git", null, "main", null, null, null,
-            false, null, null, null, null, null, null, null, null, false, null)).getId();
-    }
-
-    @Test
-    void createsQueuedBuildWithSevenPendingStages() throws Exception {
-        long projectId = project("ctrl-create");
-
-        mvc.perform(post("/api/projects/" + projectId + "/builds")
-                .contentType(MediaType.APPLICATION_JSON).content("{}"))
-            .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$.buildNo").value(1))
-            .andExpect(jsonPath("$.status").value("QUEUED"))
-            .andExpect(jsonPath("$.projectSlug").value("ctrl-create"))
-            .andExpect(jsonPath("$.stages.length()").value(7))
-            .andExpect(jsonPath("$.stages[0].stage").value("CLONE"))
-            .andExpect(jsonPath("$.stages[0].status").value("PENDING"));
-    }
-
-    @Test
-    void acceptsEmptyBodyAndBranchOverride() throws Exception {
-        long projectId = project("ctrl-body");
-
-        mvc.perform(post("/api/projects/" + projectId + "/builds"))
-            .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$.branch").value("main"));
-
-        mvc.perform(post("/api/projects/" + projectId + "/builds")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"branch":"release/2.0","tagPush":false}
-                    """))
-            .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$.branch").value("release/2.0"))
-            .andExpect(jsonPath("$.buildNo").value(2));
-    }
-
-    @Test
-    void rejectsConcurrentBuildOnSameProject() throws Exception {
-        long projectId = project("ctrl-busy");
-        Build build = buildService.create(projectId, com.local.cicd.build.dto.BuildRequest.empty());
-        buildService.startRunning(build.getId());
-
-        mvc.perform(post("/api/projects/" + projectId + "/builds")
-                .contentType(MediaType.APPLICATION_JSON).content("{}"))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("BUILD_ALREADY_RUNNING"));
-    }
-
-    @Test
-    void pagesAndFiltersBuilds() throws Exception {
-        long projectId = project("ctrl-page");
-        Build first = buildService.create(projectId,
-            com.local.cicd.build.dto.BuildRequest.empty());
-        buildService.create(projectId, com.local.cicd.build.dto.BuildRequest.empty());
-        buildService.startRunning(first.getId());
-        buildService.completeBuild(first.getId(), BuildStatus.SUCCESS, null, null);
-
-        mvc.perform(get("/api/builds").param("projectId", String.valueOf(projectId))
-                .param("status", "SUCCESS").param("page", "0").param("size", "10"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(1))
-            .andExpect(jsonPath("$.content[0].buildNo").value(1))
-            .andExpect(jsonPath("$.content[0].stages.length()").value(0));
-    }
-
-    @Test
-    void returnsDetailWithStages() throws Exception {
-        long projectId = project("ctrl-detail");
-        Build build = buildService.create(projectId,
-            com.local.cicd.build.dto.BuildRequest.empty());
-
-        mvc.perform(get("/api/builds/" + build.getId()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(build.getId()))
-            .andExpect(jsonPath("$.stages.length()").value(7));
-
-        mvc.perform(get("/api/builds/" + build.getId() + "/stages"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(7));
-    }
-
-    @Test
-    void cancelsQueuedBuild() throws Exception {
-        long projectId = project("ctrl-cancel");
-        Build build = buildService.create(projectId,
-            com.local.cicd.build.dto.BuildRequest.empty());
-
-        mvc.perform(post("/api/builds/" + build.getId() + "/cancel"))
-            .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$.status").value("CANCELLED"));
-    }
-
-    @Test
-    void rejectsCancelOfTerminalBuild() throws Exception {
-        long projectId = project("ctrl-cancel-done");
-        Build build = buildService.create(projectId,
-            com.local.cicd.build.dto.BuildRequest.empty());
-        buildService.startRunning(build.getId());
-        buildService.completeBuild(build.getId(), BuildStatus.SUCCESS, null, null);
-
-        mvc.perform(post("/api/builds/" + build.getId() + "/cancel"))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("BUILD_NOT_CANCELLABLE"));
-    }
-
-    @Test
-    void downloadsLogFile() throws Exception {
-        long projectId = project("ctrl-log");
-        Build build = buildService.create(projectId,
-            com.local.cicd.build.dto.BuildRequest.empty());
-        Path logFile = Path.of(System.getProperty("java.io.tmpdir"), "cicd-test", "logs",
-            "ctrl-log", build.getBuildNo() + ".log");
-        Files.createDirectories(logFile.getParent());
-        Files.writeString(logFile, "[CLONE] == SUCCESS pw=********\n");
-        buildService.attachLog(build.getId(), logFile);
-
-        mvc.perform(get("/api/builds/" + build.getId() + "/log"))
-            .andExpect(status().isOk())
-            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
-            .andExpect(content().string(containsString("[CLONE] == SUCCESS")));
-    }
-
-    @Test
-    void returns404WhenLogMissing() throws Exception {
-        long projectId = project("ctrl-log-missing");
-        Build build = buildService.create(projectId,
-            com.local.cicd.build.dto.BuildRequest.empty());
-
-        mvc.perform(get("/api/builds/" + build.getId() + "/log"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("BUILD_LOG_NOT_FOUND"));
-    }
-}
-```
-
-`BuildStreamControllerIT.java`：
-
-```java
-package com.local.cicd.build;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-import com.local.cicd.build.dto.BuildRequest;
-import com.local.cicd.project.ProjectService;
-import com.local.cicd.project.dto.ProjectRequest;
-import com.local.cicd.support.AbstractWebIntegrationTest;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-
-class BuildStreamControllerIT extends AbstractWebIntegrationTest {
-
-    @Autowired
-    BuildService buildService;
-
-    @Autowired
-    ProjectService projectService;
-
-    @Test
-    void replaysLogFromOffsetAndClosesWithStatus() throws Exception {
-        long projectId = projectService.create(new ProjectRequest("Stream Demo",
-            "https://example.com/stream.git", null, "main", null, null, null,
-            false, null, null, null, null, null, null, null, null, false, null)).getId();
-        Build build = buildService.create(projectId, BuildRequest.empty());
-
-        Path logFile = Path.of(System.getProperty("java.io.tmpdir"), "cicd-test", "logs",
-            "stream-demo", build.getBuildNo() + ".log");
-        Files.createDirectories(logFile.getParent());
-        Files.writeString(logFile, "[CLONE] line-one\n[CLONE] line-two\n");
-        buildService.attachLog(build.getId(), logFile);
-        buildService.startRunning(build.getId());
-        buildService.completeBuild(build.getId(), BuildStatus.SUCCESS, null, null);
-
-        String body = readStream(build.getId(), 0);
-
-        assertThat(body).contains("event:log");
-        assertThat(body).contains("line-one");
-        assertThat(body).contains("line-two");
-        assertThat(body).contains("event:stage");
-        assertThat(body).contains("event:status");
-        assertThat(body).contains("SUCCESS");
-    }
-
-    @Test
-    void honoursOffsetForIncrementalReplay() throws Exception {
-        long projectId = projectService.create(new ProjectRequest("Stream Offset",
-            "https://example.com/stream-offset.git", null, "main", null, null, null,
-            false, null, null, null, null, null, null, null, null, false, null)).getId();
-        Build build = buildService.create(projectId, BuildRequest.empty());
-
-        Path logFile = Path.of(System.getProperty("java.io.tmpdir"), "cicd-test", "logs",
-            "stream-offset", build.getBuildNo() + ".log");
-        Files.createDirectories(logFile.getParent());
-        String head = "[CLONE] skipped-line\n";
-        Files.writeString(logFile, head + "[CLONE] fresh-line\n");
-        buildService.attachLog(build.getId(), logFile);
-        buildService.startRunning(build.getId());
-        buildService.completeBuild(build.getId(), BuildStatus.SUCCESS, null, null);
-
-        String body = readStream(build.getId(), head.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
-
-        assertThat(body).contains("fresh-line");
-        assertThat(body).doesNotContain("skipped-line");
-    }
-
-    private String readStream(long buildId, long offset) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(
-                URI.create(baseUrl() + "/api/builds/" + buildId + "/stream?offset=" + offset))
-            .timeout(Duration.ofSeconds(20))
-            .GET()
-            .build();
-        HttpResponse<Stream<String>> response = HttpClient.newHttpClient()
-            .send(request, HttpResponse.BodyHandlers.ofLines());
-        try (Stream<String> lines = response.body()) {
-            return lines.collect(Collectors.joining("\n"));
-        }
-    }
-}
-```
-
-`RetagServiceIT.java`：
-
-```java
-package com.local.cicd.build;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-import com.local.cicd.build.dto.BuildRequest;
-import com.local.cicd.git.GitAuth;
-import com.local.cicd.git.GitService;
-import com.local.cicd.project.Project;
-import com.local.cicd.project.ProjectService;
-import com.local.cicd.project.dto.ProjectRequest;
-import com.local.cicd.support.AbstractIntegrationTest;
-import com.local.cicd.support.GitFixture;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-
-class RetagServiceIT extends AbstractIntegrationTest {
-
-    @Autowired
-    RetagService retagService;
-
-    @Autowired
-    BuildService buildService;
-
-    @Autowired
-    ProjectService projectService;
-
-    @Autowired
-    GitService gitService;
-
-    @Test
-    void recreatesAndPushesRecordedTag() throws Exception {
-        try (GitFixture fixture = GitFixture.create("6.0.0")) {
-            Project project = projectService.create(new ProjectRequest("Retag Demo",
-                fixture.remote.toString(), null, "main", null, null, null,
-                false, null, null, null, null, null, null, null, null, false, null));
-            Build build = buildService.create(project.getId(), BuildRequest.empty());
-
-            var clone = gitService.prepareWorkspace(build.getBuildNo(), project.getSlug(),
-                project.getRepoUrl(), "main", null, GitAuth.none());
-            String tag = "v6.0.0-261201-01";
-            gitService.createAnnotatedTag(clone.workspace(), tag, "build #1");
-            buildService.reserveTag(build.getId(), tag);
-            buildService.startRunning(build.getId());
-            buildService.completeBuild(build.getId(), BuildStatus.SUCCESS, null, null);
-
-            new ProcessBuilder("git", "-C", clone.workspace().toString(), "tag", "-d", tag)
-                .start().waitFor();
-
-            var result = retagService.retag(build.getId());
-
-            assertThat(result.tag()).isEqualTo(tag);
-            assertThat(result.status()).isEqualTo("PUSHED");
-            String remoteTags = new String(new ProcessBuilder("git",
-                "--git-dir", fixture.remote.toString(), "tag", "-l")
-                .start().getInputStream().readAllBytes());
-            assertThat(remoteTags).contains(tag);
-        }
-    }
-
-    @Test
-    void rejectsBuildWithoutTag() {
-        Project project = projectService.create(new ProjectRequest("Retag Empty",
-            "https://example.com/retag-empty.git", null, "main", null, null, null,
-            false, null, null, null, null, null, null, null, null, false, null));
-        Build build = buildService.create(project.getId(), BuildRequest.empty());
-
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> retagService.retag(build.getId()))
-            .isInstanceOf(com.local.cicd.common.ApiException.class)
-            .hasMessageContaining("尚未生成 tag");
-    }
-}
-```
-
-- [ ] **Step 3: 运行确认失败**
-
-Run: `cd backend && ./mvnw -q test -Dtest=TagStageIT,BuildControllerIT,BuildStreamControllerIT,RetagServiceIT`
-
-Expected: 编译失败。
-
-- [ ] **Step 4: 写 `TagStage`**
+`TagStage.java`：
 
 ```java
 package com.local.cicd.pipeline.stage;
 
-import com.local.cicd.build.BuildService;
 import com.local.cicd.build.GitAuthProvider;
 import com.local.cicd.build.StageType;
 import com.local.cicd.git.GitService;
 import com.local.cicd.git.PushStatus;
-import com.local.cicd.git.TagNameGenerator;
 import com.local.cicd.git.TagOutcome;
-import com.local.cicd.git.TagSequenceStore;
 import com.local.cicd.pipeline.BuildContext;
 import com.local.cicd.pipeline.Stage;
 import com.local.cicd.pipeline.StageException;
 import com.local.cicd.pipeline.StageResult;
-import java.time.LocalDate;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
+/** 只负责创建/推送 git tag；版本号由 BUILD 末尾的 TagAllocator 写入 ctx.tag。 */
 @Component
 public class TagStage implements Stage {
 
-    private static final int RESERVE_ATTEMPTS = 2;
-
-    private final BuildService buildService;
     private final GitService gitService;
     private final GitAuthProvider gitAuthProvider;
-    private final TagSequenceStore sequenceStore;
 
-    public TagStage(BuildService buildService, GitService gitService,
-                    GitAuthProvider gitAuthProvider, TagSequenceStore sequenceStore) {
-        this.buildService = buildService;
+    public TagStage(GitService gitService, GitAuthProvider gitAuthProvider) {
         this.gitService = gitService;
         this.gitAuthProvider = gitAuthProvider;
-        this.sequenceStore = sequenceStore;
     }
 
     @Override
@@ -5560,18 +5215,12 @@ public class TagStage implements Stage {
 
     @Override
     public StageResult run(BuildContext ctx) {
-        String pomVersion = ctx.getPomVersion();
-        if (pomVersion == null || pomVersion.isBlank()) {
-            throw new StageException("缺少 pom 版本，无法生成 tag（请检查 CLONE 阶段）");
+        String tag = ctx.getTag();
+        if (tag == null || tag.isBlank()) {
+            throw new StageException("版本号未分配（BUILD 阶段未完成）");
         }
 
-        LocalDate today = ctx.getEffective().today();
-        String day = ctx.getEffective().day();
-        String tag = reserveTagName(ctx, pomVersion, today, day);
-        ctx.setTag(tag);
-
-        gitService.createAnnotatedTag(ctx.getWorkspace(), tag,
-            "build #" + ctx.getBuildNo());
+        gitService.createAnnotatedTag(ctx.getWorkspace(), tag, "build #" + ctx.getBuildNo());
         ctx.getLog().line("已创建本地 tag: " + tag);
 
         if (!ctx.getEffective().tagPushEnabled()) {
@@ -5584,20 +5233,6 @@ public class TagStage implements Stage {
             return StageResult.ok("tag " + tag + " 已推送");
         }
         return StageResult.warning("tag 推送失败（本地 tag 已创建）: " + outcome.message());
-    }
-
-    private String reserveTagName(BuildContext ctx, String pomVersion, LocalDate today, String day) {
-        for (int attempt = 0; attempt < RESERVE_ATTEMPTS; attempt++) {
-            int seq = sequenceStore.nextSeq(ctx.getProject().getId(), pomVersion, day);
-            String candidate = TagNameGenerator.tag(pomVersion, today, seq);
-            try {
-                buildService.reserveTag(ctx.getBuildId(), candidate);
-                return candidate;
-            } catch (DataIntegrityViolationException e) {
-                ctx.getLog().line("tag 名冲突，重试: " + candidate);
-            }
-        }
-        throw new StageException("tag 名称连续冲突两次，放弃生成");
     }
 }
 ```

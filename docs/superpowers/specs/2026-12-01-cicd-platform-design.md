@@ -9,7 +9,7 @@
 给单个团队/单台机器用的轻量 CI/CD。一条链路完成：
 
 ```
-git 拉取 → Maven 打包 → 打 tag → 构建镜像 → 推送镜像(可选) → 准备部署目录 → 启动容器
+git 拉取 → Maven 打包（末尾分配版本号）→ 构建镜像 → 推送镜像(可选) → 打 tag → 准备部署目录 → 启动容器
 ```
 
 MVP 只支持 Java + Maven + Docker（本机）。
@@ -185,29 +185,31 @@ mvn -B -DskipTests -Dfile.encoding=UTF-8 [-pl <module> -am] clean package
   - 0 个 → 失败（提示构建未产出 jar）
   - 多个 → 失败，列出候选，要求配置 `jar_glob` 或 `module_path`
 - 确定后的相对路径写入 `build.artifact_path`
+- **末尾分配版本号**：`v{pomVersion}-{YYMMDD}-{NN}`，写入 `ctx.tag`，供 S3 打镜像使用。分配后即使后续阶段失败也不回滚，允许序号空档。
 
-### S3 TAG
-
-1. 生成 `v{pomVersion}-{YYMMDD}-{NN}`
-2. `git tag -a <tag> -m "build #{buildNo} {imageRef}"`
-3. `tag_push_enabled` 且凭据可用 → `git push origin refs/tags/<tag>`
-
-**决策：tag push 失败不阻塞流水线。** 阶段状态记 `WARNING`，`message` 保留 stderr 前 20 行，UI 提供「重推 tag」。理由：本地 tag 与 DB 记录已成立，推送属于外部副作用，网络/保护分支问题不该让镜像无法产出。
-
-### S4 IMAGE
+### S3 IMAGE
 
 1. 探活 `docker version`（daemon 未起 → 阶段失败，提示具体错误，不要卡到超时）
 2. Dockerfile：
    - `REPO`：使用工作区内 `dockerfile_path`（约定 `Dockerfile`），不存在则失败
    - `OVERRIDE`：把 `dockerfile_content` 写到同一位置（覆盖仓库文件）
-3. `docker build -t {imageRef} -f {dockerfile} .`，工作区为上下文
+3. `docker build -t {imageRef} -f {dockerfile} .`，工作区为上下文；`imageRef` 使用 S2 分配的 `ctx.tag`
 4. 超时 20 分钟；失败时保留 stderr 末 50 行到 `error_message`
 
-### S5 PUSH（可选）
+### S4 PUSH（可选）
 
 - 触发条件：`registry_id` 非空
 - `docker login {host} -u {user} --password-stdin`（**密码只能走 stdin，禁止出现在 argv**），随后 `docker push {imageRef}`
-- 失败 → 阶段 FAILED（后序部署会用到该镜像，必须阻塞）
+- 失败 → 阶段 FAILED（后序部署会用到该镜像，必须阻塞；**也不会创建 git tag**）
+
+### S5 TAG
+
+1. `git tag -a <tag> -m "build #{buildNo} {imageRef}"`（tag 名由 S2 分配）
+2. `tag_push_enabled` 且凭据可用 → `git push origin refs/tags/<tag>`
+
+**决策：tag 在镜像链路成功后才创建。** 这样 git tag 只标记"真的产出了可部署产物"的提交。S3/S4 被关闭（未配置 Docker/registry）时，本阶段紧随 S2 运行。
+
+**决策：tag push 失败不阻塞流水线。** 阶段状态记 `WARNING`，`message` 保留 stderr 前 20 行，UI 提供「重推 tag」。理由：本地 tag 与 DB 记录已成立，推送属于外部副作用，网络/保护分支问题不该让已完成的产物失效。tag **创建**失败则是 `FAILED`。
 
 ### S6 PREPARE
 
@@ -329,7 +331,7 @@ Webhook 行为：校验 token 或 GitHub `X-Hub-Signature-256`；按 `X-GitHub-D
 | 超时 | FAILED，`message` 标记 `TIMEOUT after {n}m` |
 | 取消 | 杀进程树，当前阶段 CANCELLED，构建 CANCELLED |
 | 应用重启 | RUNNING → INTERRUPTED，可一键重跑 |
-| 前置探活失败 | 在 S1/S4 立刻失败，不进入长超时 |
+| 前置探活失败 | 在 S1/S3 立刻失败，不进入长超时 |
 | 凭据错误 | 识别 `Authentication failed` / `Permission denied (publickey)`，给出具体建议 |
 | 磁盘不足 | 入队时检查 `CICD_HOME` 可用空间 < 2GB → 拒绝并提示 |
 

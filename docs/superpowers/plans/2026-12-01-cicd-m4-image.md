@@ -30,7 +30,7 @@
 
 `_shared-contract.md` 是本计划的接口真相，本计划**不新增、不改名、不改签名**：
 
-- 使用 `StageType.IMAGE` / `StageType.PUSH`，枚举顺序不变。
+- 使用 `StageType.IMAGE` / `StageType.PUSH`，枚举顺序以共享契约为准：`CLONE, BUILD, IMAGE, PUSH, TAG, PREPARE, DEPLOY`（`TAG` 在 `PUSH` 之后，版本号由 BUILD 分配）。
 - 两个阶段实现 `StageType type()` 与 `StageResult run(BuildContext ctx) throws Exception`。
 - 只写 `ctx.imageRef`（`IMAGE`），读取 `ctx.workspace` / `ctx.tag` / `ctx.project` / `ctx.settings` / `ctx.log`；中间结果不落静态变量、不落数据库。
 - 返回 `StageResult.ok(...)` / `StageResult.skipped(...)`；**失败用异常表达**（契约里没有 `failed()` 工厂，这也是设计稿 `throws StageException` 的同一语义），由执行器置 `FAILED` 并阻塞后续阶段。

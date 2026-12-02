@@ -1908,7 +1908,7 @@ export function ProjectsPage({
         <div>
           <h1 className="text-lg font-semibold text-slate-100">项目</h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            固定 7 阶段流水线：拉代码 → 打包 → 打 tag → 构建镜像 → 推送 → 准备部署 → 启动容器
+            固定 7 阶段流水线：拉代码 → 打包 → 构建镜像 → 推送 → 打 tag → 准备部署 → 启动容器
           </p>
         </div>
         <Button variant="primary" className="ml-auto" onClick={() => setCreating(true)}>

@@ -9,8 +9,9 @@ public enum BuildStatus { QUEUED, RUNNING, SUCCESS, FAILED, CANCELLED, INTERRUPT
 
 public enum StageStatus { PENDING, RUNNING, SUCCESS, FAILED, SKIPPED, WARNING, CANCELLED }
 
-// 枚举顺序即执行顺序，不允许在运行时重排
-public enum StageType { CLONE, BUILD, TAG, IMAGE, PUSH, PREPARE, DEPLOY }
+// 枚举顺序即执行顺序。版本号在 BUILD 末尾分配（镜像 tag 需要它），
+// git tag 在 IMAGE/PUSH 成功后创建，因此 TAG 位于 PUSH 之后。
+public enum StageType { CLONE, BUILD, IMAGE, PUSH, TAG, PREPARE, DEPLOY }
 ```
 
 规则：
@@ -18,6 +19,8 @@ public enum StageType { CLONE, BUILD, TAG, IMAGE, PUSH, PREPARE, DEPLOY }
 - 构建启动时一次性写入 7 条 `build_stage`，全部 `PENDING`
 - 阶段返回 `FAILED` → 当前阶段 FAILED，其余保持 `PENDING` 并在构建结束时标 `SKIPPED`
 - 阶段返回 `WARNING` → 构建继续（目前只有 TAG 的"推送失败"用）
+- **版本号在 BUILD 末尾分配**：jar 确认产出后，按 `(项目, pom 版本, 当天)` 取下一个序号并写入 `ctx.tag`。分配后即使后续阶段失败也不回滚，**允许序号出现空档**。
+- **TAG 只在产物链路成功后创建**：`IMAGE` 失败或 `PUSH` 失败 → 流水线停止，不创建 git tag；`IMAGE`/`PUSH` 被关闭（未配置 Docker/registry）时，TAG 紧随 BUILD 运行。tag 创建失败 = `FAILED`；tag 推送失败 = `WARNING`。
 - 取消 → 当前阶段 `CANCELLED`，构建 `CANCELLED`
 - 应用重启 → `RUNNING` 的构建置 `INTERRUPTED`；`current_stage` 保留真实阶段名，运行中的那条 `build_stage` 记 `FAILED` + 消息 `INTERRUPTED: 应用重启`，`error_stage` 写该阶段。**不要**把字符串 `INTERRUPTED` 写进 `current_stage`（它不是 `StageType`）。
 
@@ -55,7 +58,7 @@ public class BuildContext {
     private String commitSha;    // CLONE 写入
     private String commitSubject;// CLONE 写入
     private String jarPath;      // BUILD 写入（相对 workspace）
-    private String tag;          // TAG 写入
+    private String tag;          // BUILD 末尾分配（TAG 只负责创建 git tag）
     private String imageRef;     // IMAGE 写入
     private Path deployDir;      // PREPARE 写入
 
