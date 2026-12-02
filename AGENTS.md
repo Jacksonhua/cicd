@@ -115,9 +115,27 @@ tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
 
 ## 命令
 
-- 全量测试：`cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
-- 单个测试类：`cd backend && ./mvnw test -Dtest=SecretCipherTest`
-- 启动：`CICD_SECRET_KEY=<32字节base64> ./mvnw spring-boot:run`（默认 H2，重启即清空）
-- 生产启动：`SPRING_PROFILES_ACTIVE=prod` + `SPRING_DATASOURCE_*`（MySQL）
-- Demo：`powershell -ExecutionPolicy Bypass -File demo/m1-demo.ps1`
-- Windows 下 `./mvnw` 写作 `mvnw.cmd`
+Windows：
+
+```powershell
+cd backend; .\mvnw.cmd test                      # 全量测试（H2，不需要 Docker）
+cd backend; .\mvnw.cmd test -Dtest=SecretCipherTest
+$env:CICD_SECRET_KEY="<32字节base64>"; cd backend; .\mvnw.cmd spring-boot:run
+powershell -ExecutionPolicy Bypass -File demo\m1-demo.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build-progress.ps1
+```
+
+Linux / macOS：
+
+```bash
+cd backend && ./mvnw -B test                     # 全量测试（H2，不需要 Docker）
+cd backend && ./mvnw -B test -Dtest=SecretCipherTest
+export CICD_SECRET_KEY="$(openssl rand -base64 32)"
+cd backend && ./mvnw spring-boot:run
+./demo/m1-demo.sh
+python3 scripts/build-progress.py
+```
+
+生产启动（两种环境相同）：`SPRING_PROFILES_ACTIVE=prod` + `SPRING_DATASOURCE_*`（MySQL）。
+
+脚本按环境分别维护：`demo/m1-demo.ps1` 与 `demo/m1-demo.sh` 行为一致，`scripts/build-progress.ps1` 与 `scripts/build-progress.py` 输出一致。

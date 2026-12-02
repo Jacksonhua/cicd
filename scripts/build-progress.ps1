@@ -29,7 +29,7 @@ $pct = if ($totalTasks -gt 0) { [math]::Round(100 * $doneTasks / $totalTasks) } 
 $md = New-Object System.Text.StringBuilder
 [void]$md.AppendLine("# 项目进度")
 [void]$md.AppendLine("")
-[void]$md.AppendLine("> 本文件由 @@docs/progress.json@@ 生成，请勿手改。更新进度：编辑 JSON → 运行 @@scripts/build-progress.ps1@@。")
+[void]$md.AppendLine("> 本文件由 @@docs/progress.json@@ 生成，请勿手改。更新进度：编辑 JSON → 运行 @@scripts/build-progress.ps1@@（Windows）或 @@python3 scripts/build-progress.py@@（Linux/macOS）。")
 [void]$md.AppendLine("")
 [void]$md.AppendLine("最后更新：**$($data.updated)** · 当前里程碑：**$($data.currentMilestone)** · 总进度：**$doneTasks / $totalTasks（$pct%）**")
 [void]$md.AppendLine("")
@@ -64,10 +64,19 @@ foreach ($m in $data.milestones) {
 
 [void]$md.AppendLine("## 如何验证")
 [void]$md.AppendLine("")
-[void]$md.AppendLine("@@@powershell")
-[void]$md.AppendLine("cd backend; .\mvnw.cmd test          # 103 个用例（H2）")
+[void]$md.AppendLine("Windows：")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("@@@@@@powershell")
+[void]$md.AppendLine("cd backend; .\mvnw.cmd test          # H2 内存库")
 [void]$md.AppendLine("powershell -ExecutionPolicy Bypass -File demo\m1-demo.ps1   # 端到端 demo")
-[void]$md.AppendLine("@@@")
+[void]$md.AppendLine("@@@@@@")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("Linux / macOS：")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("@@@@@@bash")
+[void]$md.AppendLine("cd backend && ./mvnw -B test          # H2 内存库")
+[void]$md.AppendLine("./demo/m1-demo.sh                     # 端到端 demo")
+[void]$md.AppendLine("@@@@@@")
 [void]$md.AppendLine("")
 [void]$md.AppendLine("生产路径（MySQL）见 @@docs/demo/m1-walkthrough.md@@。")
 
@@ -193,8 +202,10 @@ $($rows.ToString())  </div>
 $($taskSections.ToString())
 
   <div class="foot">
-    本页由 <code>docs/progress.json</code> 生成：编辑 JSON 后运行 <code>scripts/build-progress.ps1</code>，会同时更新 <code>docs/PROGRESS.md</code> 与本页。<br>
-    验证：<code>cd backend; .\mvnw.cmd test</code> · 端到端：<code>demo\m1-demo.ps1</code> · 生产路径：<code>docs/demo/m1-walkthrough.md</code>
+    本页由 <code>docs/progress.json</code> 生成：编辑 JSON 后运行 <code>scripts/build-progress.ps1</code>（Windows）或 <code>python3 scripts/build-progress.py</code>（Linux/macOS），会同时更新 <code>docs/PROGRESS.md</code> 与本页。<br>
+    验证 Windows：<code>cd backend; .\mvnw.cmd test</code> · <code>demo\m1-demo.ps1</code><br>
+    验证 Linux：<code>cd backend &amp;&amp; ./mvnw -B test</code> · <code>./demo/m1-demo.sh</code><br>
+    生产路径：<code>docs/demo/m1-walkthrough.md</code>
   </div>
 </body>
 </html>

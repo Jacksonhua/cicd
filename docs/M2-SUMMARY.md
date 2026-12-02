@@ -53,12 +53,21 @@ M1 只管理配置数据，M2 才开始真正碰机器。现在平台具备：
 
 ## 如何验证
 
+Windows：
+
 ```powershell
 cd backend
 $env:JAVA_HOME="C:\Program Files\Java\jdk-17"
 .\mvnw.cmd test          # 158 个用例
 ```
 
-单个类：`.\mvnw.cmd test -Dtest=GitServiceTest`
+Linux / macOS：
+
+```bash
+cd backend
+./mvnw -B test           # 158 个用例
+```
+
+单个类：`./mvnw test -Dtest=GitServiceTest`（Windows 用 `mvnw.cmd`）。
 
 M2 不依赖 Docker、MySQL 或网络；git 测试使用临时裸仓库。

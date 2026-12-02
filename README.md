@@ -5,27 +5,64 @@
 
 ## 当前进度
 
-**M1 配置域已完成（13/13，103 个测试）**，总进度 13/58。
+**M1 配置域（13/13）与 M2 执行层与 Git（7/7）已完成，158 个测试**，总进度 20/58。
 
-- 进展看板：GitHub 上直接看 `docs/PROGRESS.md`；本地双击 `docs/progress.html` 看可视化看板（截图 `docs/progress.png`）
-- 单一数据源：`docs/progress.json`，改完运行 `scripts/build-progress.ps1` 重新生成两个视图
-- 端到端走查：`docs/demo/m1-walkthrough.md`
+- 进展看板：GitHub 上看 `docs/PROGRESS.md`；本地打开 `docs/progress.html`（截图 `docs/progress.png`）
+- 单一数据源：`docs/progress.json`，改完重新生成：
+  - Windows：`powershell -ExecutionPolicy Bypass -File scripts\build-progress.ps1`
+  - Linux/macOS：`python3 scripts/build-progress.py`
+- 交付说明：`docs/M2-SUMMARY.md`；端到端走查：`docs/demo/m1-walkthrough.md`
 
-## 本地启动
+## 环境要求
 
-1. 生成密钥（32 字节 base64），设为 `CICD_SECRET_KEY`
-2. `cd backend && ./mvnw spring-boot:run`（Windows 用 `mvnw.cmd`）
+JDK 17、git。测试使用 H2 内存库，**不需要 Docker、不需要 MySQL**。
 
-开发默认用 H2 内存库，启动即建表、进程退出即清空。切生产时设 `SPRING_PROFILES_ACTIVE=prod` 并提供 `SPRING_DATASOURCE_*`。
+## Windows
 
-## 测试
+```powershell
+# 测试
+cd backend; .\mvnw.cmd test
 
-`cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
+# 启动（H2，重启即清空）
+$env:CICD_SECRET_KEY = "<32 字节 base64>"
+cd backend; .\mvnw.cmd spring-boot:run
 
-## Demo
+# 端到端 demo
+powershell -ExecutionPolicy Bypass -File demo\m1-demo.ps1
+```
 
-`powershell -ExecutionPolicy Bypass -File demo/m1-demo.ps1`
+## Linux / macOS
 
-## 当前进度
+```bash
+# 测试
+cd backend && ./mvnw -B test
 
-M1 配置域已完成（项目/变量/配置输出/凭证/镜像仓库 + 渲染 + 解析预览）。
+# 启动（H2，重启即清空）
+export CICD_SECRET_KEY="$(openssl rand -base64 32)"
+cd backend && ./mvnw spring-boot:run
+
+# 端到端 demo
+./demo/m1-demo.sh
+```
+
+如果 `./mvnw` 提示权限不足：`chmod +x backend/mvnw`（用 zip/scp 拷贝会丢执行位）。
+
+## 生产模式（MySQL）
+
+开发默认 H2；切生产时设 `SPRING_PROFILES_ACTIVE=prod` 并提供 `SPRING_DATASOURCE_*`：
+
+```bash
+export SPRING_PROFILES_ACTIVE=prod
+export SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:3306/cicd?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false'
+export SPRING_DATASOURCE_USERNAME=cicd
+export SPRING_DATASOURCE_PASSWORD='<密码>'
+export CICD_SECRET_KEY='<32 字节 base64>'
+cd backend && ./mvnw spring-boot:run
+```
+
+首次启动由 Flyway 建表，随后 `ddl-auto=validate` 校验实体与 DDL 一致。
+
+## 说明
+
+- 脚本按环境分别维护：`demo/m1-demo.ps1` / `demo/m1-demo.sh`，`scripts/build-progress.ps1` / `scripts/build-progress.py`
+- 当前里程碑之后是 M3（构建内核：状态机、调度、文件日志、SSE、CLONE/BUILD/TAG）
