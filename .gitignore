@@ -4,3 +4,6 @@ target/
 node_modules/
 web/dist/
 *.log
+
+__pycache__/
+*.pyc
