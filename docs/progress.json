@@ -30,7 +30,7 @@
       "status": "wip",
       "summary": "进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送",
       "tasks": [
-        { "id": 1, "name": "命令执行层", "status": "wip", "commits": [], "note": "argv 执行、超时、输出流、环境白名单、进程树终止" },
+        { "id": 1, "name": "命令执行层", "status": "done", "commits": ["8f5bf8f","477aaaf","dbd9b03"], "note": "超时有界、快照杀树、argv/env 脱敏" },
         { "id": 2, "name": "工具路径解析", "status": "planned", "commits": [], "note": "git/mvn/docker 定位与覆盖配置" },
         { "id": 3, "name": "Maven 版本解析", "status": "planned", "commits": [], "note": "pom 父链与 ${revision}" },
         { "id": 4, "name": "tag 名与序号", "status": "planned", "commits": [], "note": "项目+版本+当天自增" },
