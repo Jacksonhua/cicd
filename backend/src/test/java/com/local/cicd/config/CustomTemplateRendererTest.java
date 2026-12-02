@@ -32,4 +32,11 @@ class CustomTemplateRendererTest {
         assertThat(renderer.render("ok", List.of(new RenderedVariable("a.b", "1", false))))
             .isEqualTo("ok");
     }
+
+    @Test
+    void treatsDollarAndBackslashInValueAsLiteral() {
+        assertThat(renderer.render("x={{a.b}}", List.of(
+            new RenderedVariable("a.b", "a$b\\c", false))))
+            .isEqualTo("x=a$b\\c");
+    }
 }

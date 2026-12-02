@@ -27,4 +27,13 @@ class PropertiesRendererTest {
 
         assertThat(out).isEqualTo("app.win=C:\\\\tmp\\nnext\n");
     }
+
+    @Test
+    void escapesLeadingWhitespace() {
+        String out = new PropertiesRenderer()
+            .render(null, List.of(new RenderedVariable("app.indented", "  two spaces", false)));
+
+        // 首字符空格必须转义，否则 Properties loader 会在 = 之后吞掉它
+        assertThat(out).isEqualTo("app.indented=\\  two spaces\n");
+    }
 }

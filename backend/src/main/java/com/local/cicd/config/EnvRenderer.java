@@ -37,6 +37,9 @@ public class EnvRenderer implements ConfigRenderer {
         if (SAFE_VALUE.matcher(value).matches()) {
             return value;
         }
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        // compose 会解析 .env 里的 $ 做二次插值，必须写成 $$；双引号内同样生效
+        return "\"" + value.replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("$", "$$") + "\"";
     }
 }

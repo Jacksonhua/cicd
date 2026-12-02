@@ -17,8 +17,23 @@ public class PropertiesRenderer implements ConfigRenderer {
     }
 
     private static String escape(String raw) {
-        return raw.replace("\\", "\\\\")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r");
+        StringBuilder out = new StringBuilder(raw.length() + 8);
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    // 值首字符若是空白，必须转义，否则 Properties loader 会在分隔符后吞掉它
+                    if (i == 0 && (c == ' ' || c == '#' || c == '!')) {
+                        out.append('\\');
+                    }
+                    out.append(c);
+                }
+            }
+        }
+        return out.toString();
     }
 }

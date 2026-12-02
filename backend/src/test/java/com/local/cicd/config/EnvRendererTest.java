@@ -42,6 +42,21 @@ class EnvRendererTest {
     }
 
     @Test
+    void convertsIllegalCharactersToUnderscore() {
+        assertThat(renderer.render(null, List.of(new RenderedVariable("app-name.v2", "x", false))))
+            .isEqualTo("APP_NAME_V2=x\n");
+    }
+
+    @Test
+    void escapesDollarForComposeInterpolation() {
+        String out = renderer.render(null, List.of(
+            new RenderedVariable("db.password", "p@ss$word", true)));
+
+        // compose 对双引号内的 $ 同样做插值，必须输出 $$
+        assertThat(out).isEqualTo("DB_PASSWORD=\"p@ss$$word\"\n");
+    }
+
+    @Test
     void rejectsKeyCollisionAfterConversion() {
         assertThatThrownBy(() -> renderer.render(null, List.of(
             new RenderedVariable("app.name", "a", false),
