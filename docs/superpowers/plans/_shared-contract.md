@@ -180,6 +180,11 @@ resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 | `INVALID_PARAMETER` | 400 | 参数类型不符（如路径里的 id 不是数字） |
 | `PROJECT_REFERENCE_INVALID` | 400 | 项目的 `gitCredentialId` / `registryId` 指向不存在的记录 |
 | `CONFIG_OUTPUT_NAME_TAKEN` | 409 | 同一项目下已有同名配置输出 |
+| `CREDENTIAL_NAME_TAKEN` | 409 | Git 凭证名称重复 |
+| `REGISTRY_NAME_TAKEN` | 409 | 镜像仓库名称重复 |
+| `CREDENTIAL_IN_USE` | 409 | 凭证仍被项目引用，禁止删除 |
+| `REGISTRY_IN_USE` | 409 | 镜像仓库仍被项目引用，禁止删除 |
+| `INVALID_REGISTRY_HOST` | 400 | host 规范化后为空 |
 | `SECRET_PLACEHOLDER_REJECTED` | 400 | 敏感变量的 value 传了脱敏占位符 `********`，拒绝写入以免覆盖真密钥 |
 | `NOT_FOUND` | 404 | 未知路径（框架兜底） |
 | `METHOD_NOT_ALLOWED` | 405 | 方法不支持 |

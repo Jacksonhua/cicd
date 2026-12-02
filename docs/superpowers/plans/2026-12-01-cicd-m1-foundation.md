@@ -471,7 +471,7 @@ CREATE TABLE git_credential (
     name        VARCHAR(100) NOT NULL,
     type        VARCHAR(20)  NOT NULL,
     username    VARCHAR(200) NULL,
-    secret_enc  VARCHAR(2000) NOT NULL,
+    secret_enc  TEXT         NOT NULL,
     created_at  DATETIME(6)  NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_git_credential_name (name)
@@ -565,7 +565,7 @@ CREATE TABLE git_credential (
     name        VARCHAR(100)  NOT NULL,
     type        VARCHAR(20)   NOT NULL,
     username    VARCHAR(200),
-    secret_enc  VARCHAR(2000) NOT NULL,
+    secret_enc  CLOB          NOT NULL,
     created_at  TIMESTAMP(6)  NOT NULL,
     CONSTRAINT uk_git_credential_name UNIQUE (name)
 );
@@ -4318,7 +4318,7 @@ public class Credential {
     @Column(length = 200)
     private String username;
 
-    @Column(nullable = false, length = 2000)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String secretEnc;
 
     @Column(nullable = false)
@@ -4746,49 +4746,43 @@ git commit -m "feat: Git 凭证与镜像仓库配置"
 
 ---
 
-### Task 13: 全量回归与收尾
+### Task 13: 全量回归、可复现 demo 与收尾
 
 **Files:**
-- Modify: `AGENTS.md`（补充"如何跑测试"小节）
+- Modify: `AGENTS.md`（补"如何跑测试/启动"小节）
 - Modify: `README.md`（Create：启动说明）
+- Create: `demo/m1-demo.ps1`
+- Create: `docs/demo/m1-walkthrough.md`
 
 **Interfaces:**
 - Consumes: 前 12 个任务的全部产物
-- Produces: 可复现的启动与测试步骤
+- Produces: 可复现的启动、测试与 demo 步骤
 
 - [ ] **Step 1: 跑全量测试**
 
 Run: `cd backend && ./mvnw -q test`
 Expected: 全部 PASS，无 skipped（H2 内存库，不需要 Docker）
 
-- [ ] **Step 2: 手工冒烟**
+- [ ] **Step 2: 写可复现 demo 脚本**
 
-生成密钥（PowerShell）：
+`demo/m1-demo.ps1` 必须做到：
 
-```powershell
-$bytes = New-Object byte[] 32
-[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-[Convert]::ToBase64String($bytes)
-```
+1. 设 `JAVA_HOME` 指向 JDK 17、`CICD_SECRET_KEY` 为测试密钥
+2. 在 `backend` 下后台启动 `mvnw spring-boot:run --server.port=18080`，轮询 `/api/projects` 直到端口就绪（最多 60 秒）
+3. 依次调用：创建项目（中文名，验证 slug）→ 写 3 个变量（其中 `spring.datasource.password` 敏感）→ 写 2 个配置输出（`.env` 与 `config/application-prod.yml`）→ 调预览
+4. 用 `ConvertTo-Json -Depth 10` 打印预览响应，并以人类可读形式打印每个文件的 `targetPath` 与 `content`
+5. `finally` 里按端口找到 java 进程并结束，确保不残留
 
-启动（H2 内存库自动建表，不需要任何外部数据库）：
+注意：PowerShell 5.1 向原生程序传含双引号的 JSON 会被吃掉，**必须**把 body 写入临时文件后用 `curl.exe --data-binary "@file"`。
 
-```powershell
-$env:CICD_SECRET_KEY="<上一步输出>"
-cd backend; ./mvnw spring-boot:run
-```
+- [ ] **Step 3: 实跑 demo 并记录输出**
 
-验证：
+Run: `powershell -ExecutionPolicy Bypass -File demo/m1-demo.ps1`
+Expected: 输出包含 `slug=商店-api`（或按 `Slug` 规则归一后的中文 slug）、三个变量的 `hasValue`、两个文件内容；敏感值显示为 `"********"`（env）与 `'********'`（yml），响应中不含明文。
 
-```powershell
-curl.exe -X POST http://localhost:8080/api/projects -H "Content-Type: application/json" `
-  -d '{"name":"demo","repoUrl":"https://example.com/demo.git"}'
-curl.exe http://localhost:8080/api/projects/1/preview
-```
+把这次真实输出贴进 `docs/demo/m1-walkthrough.md`，不要手写"预期输出"。
 
-Expected：创建返回 201 与 `slug=demo`；预览返回 `settings` 与空 `files`。重启进程后数据清空——这是内存库的预期行为。
-
-- [ ] **Step 3: 写 `README.md`**
+- [ ] **Step 4: 写 `README.md`**
 
 ```markdown
 # cicd
@@ -4807,14 +4801,18 @@ Expected：创建返回 201 与 `slug=demo`；预览返回 `settings` 与空 `fi
 
 `cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
 
+## Demo
+
+`powershell -ExecutionPolicy Bypass -File demo/m1-demo.ps1`
+
 ## 当前进度
 
-M1 配置域已完成（项目/变量/配置输出/凭证/镜像仓库 + 渲染预览）。
+M1 配置域已完成（项目/变量/配置输出/凭证/镜像仓库 + 渲染 + 解析预览）。
 ```
 
-- [ ] **Step 4: 更新 `AGENTS.md` 增加命令小节**
+- [ ] **Step 5: 更新 `AGENTS.md` 命令小节**
 
-在 `AGENTS.md` 末尾追加：
+在末尾追加：
 
 ```markdown
 ## 命令
@@ -4823,18 +4821,18 @@ M1 配置域已完成（项目/变量/配置输出/凭证/镜像仓库 + 渲染�
 - 单个测试类：`cd backend && ./mvnw test -Dtest=SecretCipherTest`
 - 启动：`CICD_SECRET_KEY=<32字节base64> ./mvnw spring-boot:run`（默认 H2，重启即清空）
 - 生产启动：`SPRING_PROFILES_ACTIVE=prod` + `SPRING_DATASOURCE_*`（MySQL）
+- Demo：`powershell -ExecutionPolicy Bypass -File demo/m1-demo.ps1`
 - Windows 下 `./mvnw` 写作 `mvnw.cmd`
 ```
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add README.md AGENTS.md
-git commit -m "docs: 补启动与测试说明"
+git add README.md AGENTS.md demo docs/demo
+git commit -m "docs: 补启动、测试与 M1 demo"
 ```
 
 ---
-
 ## 验收清单
 
 - [ ] `./mvnw test` 全绿
