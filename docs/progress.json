@@ -32,7 +32,7 @@
       "tasks": [
         { "id": 1, "name": "命令执行层", "status": "done", "commits": ["8f5bf8f","477aaaf","dbd9b03"], "note": "超时有界、快照杀树、argv/env 脱敏" },
         { "id": 2, "name": "工具路径解析", "status": "done", "commits": ["847e592","1317d23"], "note": "trim 与 mvn 回退有断言；平台判断抽成 Platform" },
-        { "id": 3, "name": "Maven 版本解析", "status": "planned", "commits": [], "note": "pom 父链与 ${revision}" },
+        { "id": 3, "name": "Maven 版本解析", "status": "done", "commits": ["f80ca38","bc482a1"], "note": "project 版本优先于 parent，空版本失败，XXE 禁用" },
         { "id": 4, "name": "tag 名与序号", "status": "planned", "commits": [], "note": "项目+版本+当天自增" },
         { "id": 5, "name": "凭据与 git 工作区", "status": "planned", "commits": [], "note": "镜像缓存、克隆、分支回落" },
         { "id": 6, "name": "tag 创建与推送", "status": "planned", "commits": [], "note": "推送失败降级为警告" },
