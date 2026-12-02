@@ -85,6 +85,30 @@ public class GitService {
         return workspace;
     }
 
+    /** 创建注解 tag；同名 tag 已存在时命令失败，转成 {@link GitException}。 */
+    public void createAnnotatedTag(Path workspace, String tag, String message) {
+        exec(git(workspace, "-C", workspace.toString(), "tag", "-a", tag, "-m", message),
+            "创建 tag 失败: " + tag);
+    }
+
+    /**
+     * 推送 tag。失败不抛异常，返回 {@link PushStatus#FAILED} 由调用方降级为 WARNING：
+     * tag 推送失败不得回滚已产出的镜像或已有 tag。
+     */
+    public PushStatus pushTag(Path workspace, String tag, GitAuth auth) {
+        CommandResult result = runner.run(networkGit(workspace, auth,
+            "-C", workspace.toString(), "push", "origin", "refs/tags/" + tag), line -> { });
+        return result.success() ? PushStatus.PUSHED : PushStatus.FAILED;
+    }
+
+    /** 列出工作区本地 tag，按字典序排序。 */
+    public List<String> listTags(Path workspace) {
+        return output(workspace, "tag", "-l").lines()
+            .filter(s -> !s.isBlank())
+            .sorted()
+            .toList();
+    }
+
     private Path ensureMirror(Path mirror, String slug, String repoUrl, GitAuth auth) {
         // 半途失败的镜像目录不可用，只有 HEAD 存在才算可用镜像
         boolean existed = Files.isRegularFile(mirror.resolve("HEAD"));
