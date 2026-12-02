@@ -84,7 +84,10 @@
         <configuration>
           <!-- 默认 surefire 不匹配 *IT，这里显式纳入，保证 ./mvnw test 跑全量 -->
           <includes>
+            <include>**/Test*.java</include>
             <include>**/*Test.java</include>
+            <include>**/*Tests.java</include>
+            <include>**/*TestCase.java</include>
             <include>**/*IT.java</include>
           </includes>
         </configuration>
