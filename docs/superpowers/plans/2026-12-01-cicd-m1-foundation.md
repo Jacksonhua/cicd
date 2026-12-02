@@ -1002,6 +1002,7 @@ git commit -m "feat: AES-GCM 加密与脱敏工具"
 package com.local.cicd.common;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -1016,6 +1017,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -1058,10 +1060,9 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
                 .content("{\"name\":\"\",\"size\":0}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            // 只钉顺序与分隔符，不绑 Bean Validation 的默认文案（受 locale 影响）
             .andExpect(jsonPath("$.message",
-                containsString("name")))
-            .andExpect(jsonPath("$.message",
-                containsString("size")));
+                matchesPattern("^name [^;]+; size [^;]+$")));
     }
 
     @Test
@@ -1080,6 +1081,21 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
                 .content("plain"))
             .andExpect(status().isUnsupportedMediaType())
             .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+    }
+
+    @Test
+    void pathVariableTypeMismatchIs400() throws Exception {
+        mvc.perform(get("/test/ids/abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+    }
+
+    @Test
+    void responseStatusExceptionKeepsItsStatus() throws Exception {
+        mvc.perform(get("/test/teapot"))
+            .andExpect(status().isIAmATeapot())
+            .andExpect(jsonPath("$.code").value("HTTP_418"))
+            .andExpect(jsonPath("$.message").value("short and stout"));
     }
 
     @Test
@@ -1111,6 +1127,16 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
         @PostMapping(value = "/test/validate",
             consumes = MediaType.APPLICATION_JSON_VALUE)
         void validate(@jakarta.validation.Valid @RequestBody DemoRequest request) {
+        }
+
+        @GetMapping("/test/ids/{id}")
+        void byId(@PathVariable Long id) {
+        }
+
+        @GetMapping("/test/teapot")
+        void teapot() {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.I_AM_A_TEAPOT, "short and stout");
         }
     }
 }
@@ -1175,6 +1201,10 @@ public class ApiException extends RuntimeException {
 package com.local.cicd.common;
 
 public record ApiError(int status, String code, String message) {
+
+    public ApiError {
+        message = message == null || message.isBlank() ? "请求失败" : message;
+    }
 }
 ```
 
@@ -1198,6 +1228,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.ErrorResponse;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -1260,16 +1291,28 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> handleStatus(ResponseStatusException e) {
         int status = e.getStatusCode().value();
+        String message = e.getReason() != null ? e.getReason() : reason(status);
         return ResponseEntity.status(status)
-            .body(new ApiError(status, "HTTP_" + status, e.getReason() == null
-                ? HttpStatus.valueOf(status).getReasonPhrase() : e.getReason()));
+            .body(new ApiError(status, "HTTP_" + status, message));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception e) {
+        // 框架的 ErrorResponse 家族（含 MissingServletRequestParameterException、
+        // HandlerMethodValidationException 等）按自身状态码返回，不要压成 500
+        if (e instanceof ErrorResponse errorResponse) {
+            int status = errorResponse.getStatusCode().value();
+            return ResponseEntity.status(status)
+                .body(new ApiError(status, "HTTP_" + status, reason(status)));
+        }
         log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(new ApiError(500, "INTERNAL_ERROR", "服务器内部错误"));
+    }
+
+    private static String reason(int status) {
+        HttpStatus resolved = HttpStatus.resolve(status);
+        return resolved == null ? "请求失败" : resolved.getReasonPhrase();
     }
 }
 ```

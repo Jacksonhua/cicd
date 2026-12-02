@@ -153,6 +153,14 @@ resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 
 ## 6. 错误码
 
+统一响应体（所有错误，含框架级）固定为：
+
+```json
+{"status": 404, "code": "PROJECT_NOT_FOUND", "message": "..."}
+```
+
+`status` 与 HTTP 状态码一致，`code` 为 `UPPER_SNAKE` 或 `HTTP_{status}`，`message` 永远是非空字符串。
+
 | code | HTTP | 含义 |
 |---|---|---|
 | `PROJECT_NOT_FOUND` | 404 | |
@@ -167,6 +175,14 @@ resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 | `BUILD_LOG_NOT_FOUND` | 404 | 日志文件不存在 |
 | `BUILD_NOT_TAGGED` | 409 | 该构建没有本地 tag，无法重推 |
 | `BUILD_STAGE_NOT_FOUND` | 404 | 阶段不存在 |
+| `VALIDATION_FAILED` | 400 | Bean Validation 失败；`message` 为 `字段 原因` 按字段名排序后用 `"; "` 连接 |
+| `MALFORMED_JSON` | 400 | 请求体无法解析 |
+| `INVALID_PARAMETER` | 400 | 参数类型不符（如路径里的 id 不是数字） |
+| `NOT_FOUND` | 404 | 未知路径（框架兜底） |
+| `METHOD_NOT_ALLOWED` | 405 | 方法不支持 |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | Content-Type 不支持 |
+| `INTERNAL_ERROR` | 500 | 未预期异常；服务端记日志，响应体**不得**包含异常类名或原始 message |
+| `HTTP_{status}` | 任意 | 其余框架级 `ErrorResponse` 的兜底，`message` 用 HTTP 原因短语 |
 
 列表接口 `GET /api/builds` 返回 `Page<BuildResponse>`，列表项的 `stages` 一律为空数组，只有详情接口带阶段，避免 N+1。
 
