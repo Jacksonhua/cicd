@@ -86,7 +86,7 @@ backend/src/main/java/com/local/cicd/
       TagAllocator.java                    （新）分配版本号，不创建 git tag
       TagStage.java                        （新）只创建/推送 ctx.tag
   git/
-    GitService.java                        （改）新增 pushTagWithDetails
+    GitService.java                        （不改，pushTagWithDetails 由 M2 提供）
   pipeline/
     ReleaseTagWorkflow.java                （改）时区改用 CicdProperties
 backend/src/main/resources/
@@ -5049,7 +5049,6 @@ git commit -m "feat: CLONE 与 BUILD 阶段（含进程取消与 jar 定位）"
 - Create: `backend/src/main/java/com/local/cicd/build/BuildStreamController.java`
 - Create: `backend/src/main/java/com/local/cicd/build/BuildStreamService.java`
 - Create: `backend/src/main/java/com/local/cicd/build/dto/RetagResponse.java`
-- Modify: `backend/src/main/java/com/local/cicd/git/GitService.java`（新增 `pushTagWithDetails`）
 - Test: `backend/src/test/java/com/local/cicd/pipeline/stage/TagStageIT.java`
 - Test: `backend/src/test/java/com/local/cicd/build/BuildControllerIT.java`
 - Test: `backend/src/test/java/com/local/cicd/build/BuildStreamControllerIT.java`
@@ -5066,30 +5065,9 @@ git commit -m "feat: CLONE 与 BUILD 阶段（含进程取消与 jar 定位）"
   - `BuildStreamController`：`GET /api/builds/{id}/stream?offset=N`
   - `BuildStreamService.open(long buildId, long offset) : SseEmitter`
 
-- [ ] **Step 1: 给 `GitService` 加带 stderr 的推送**
+- [ ] **Step 1: 确认 `pushTagWithDetails` 已由 M2 提供**
 
-`GitService` 追加（保留现有 `pushTag`）：
-
-```java
-    public TagOutcome pushTagWithDetails(Path workspace, String tag, GitAuth auth) {
-        CommandResult result = runner.run(gitSpec(workspace, auth,
-            "-C", workspace.toString(), "push", "origin", "refs/tags/" + tag), line -> { });
-        if (result.success()) {
-            return new TagOutcome(tag, PushStatus.PUSHED, null);
-        }
-        return new TagOutcome(tag, PushStatus.FAILED, lastLines(result.output(), 20));
-    }
-
-    private static String lastLines(String text, int count) {
-        if (text == null || text.isBlank()) {
-            return "";
-        }
-        java.util.List<String> lines = text.lines().filter(line -> !line.isBlank()).toList();
-        int from = Math.max(0, lines.size() - count);
-        return String.join(System.lineSeparator(), lines.subList(from, lines.size()));
-    }
-```
-
+M2 Task 6 已在 `GitService` 实现 `pushTagWithDetails(Path, String, GitAuth) : TagOutcome`（返回状态 + 脱敏后的失败原因），**本任务不要重复实现**。直接按 `TagOutcome.status()` 分支处理即可。
 - [ ] **Step 2: 写失败测试**
 
 `TagStageIT.java`：
