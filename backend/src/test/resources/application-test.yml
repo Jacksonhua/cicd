@@ -11,4 +11,4 @@ spring:
     locations: classpath:db/migration/h2
 cicd:
   home: ${java.io.tmpdir}/cicd-test
-  secret-key: dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=
+  secret-key: Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=

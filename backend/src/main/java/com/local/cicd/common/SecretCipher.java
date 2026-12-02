@@ -2,8 +2,6 @@ package com.local.cicd.common;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import javax.crypto.Cipher;
@@ -36,21 +34,11 @@ public class SecretCipher {
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException("CICD_SECRET_KEY 不是合法的 base64", e);
         }
-        if (raw.length < KEY_BYTES) {
+        if (raw.length != KEY_BYTES) {
             throw new IllegalStateException(
-                "CICD_SECRET_KEY 解码后至少需要 32 字节（AES-256），当前为 " + raw.length + " 字节");
+                "CICD_SECRET_KEY 必须解码为 32 字节，当前为 " + raw.length + " 字节");
         }
-        // 恰好 32 字节时直接作为 AES-256 密钥；超长密钥材料用 SHA-256 归一到 32 字节，
-        // 保留全部熵且结果确定（测试密钥与计划示例为 35 字节）。短密钥仍然拒绝。
-        return raw.length == KEY_BYTES ? raw : sha256(raw);
-    }
-
-    private static byte[] sha256(byte[] material) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(material);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("当前 JDK 不支持 SHA-256", e);
-        }
+        return raw;
     }
 
     public String encrypt(String plain) {
