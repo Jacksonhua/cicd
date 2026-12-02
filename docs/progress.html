@@ -263,8 +263,10 @@
 
 
   <div class="foot">
-    本页由 <code>docs/progress.json</code> 生成：编辑 JSON 后运行 <code>scripts/build-progress.ps1</code>，会同时更新 <code>docs/PROGRESS.md</code> 与本页。<br>
-    验证：<code>cd backend; .\mvnw.cmd test</code> · 端到端：<code>demo\m1-demo.ps1</code> · 生产路径：<code>docs/demo/m1-walkthrough.md</code>
+    本页由 <code>docs/progress.json</code> 生成：编辑 JSON 后运行 <code>scripts/build-progress.ps1</code>（Windows）或 <code>python3 scripts/build-progress.py</code>（Linux/macOS），会同时更新 <code>docs/PROGRESS.md</code> 与本页。<br>
+    验证 Windows：<code>cd backend; .\mvnw.cmd test</code> · <code>demo\m1-demo.ps1</code><br>
+    验证 Linux：<code>cd backend &amp;&amp; ./mvnw -B test</code> · <code>./demo/m1-demo.sh</code><br>
+    生产路径：<code>docs/demo/m1-walkthrough.md</code>
   </div>
 </body>
 </html>

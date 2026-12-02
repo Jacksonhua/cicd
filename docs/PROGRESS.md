@@ -1,6 +1,6 @@
 # 项目进度
 
-> 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`。
+> 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
 最后更新：**2026-12-02** · 当前里程碑：**M3（待开始）** · 总进度：**20 / 58（34%）**
 
@@ -46,9 +46,18 @@
 
 ## 如何验证
 
-`@powershell
-cd backend; .\mvnw.cmd test          # 103 个用例（H2）
+Windows：
+
+```powershell
+cd backend; .\mvnw.cmd test          # H2 内存库
 powershell -ExecutionPolicy Bypass -File demo\m1-demo.ps1   # 端到端 demo
-`@
+```
+
+Linux / macOS：
+
+```bash
+cd backend && ./mvnw -B test          # H2 内存库
+./demo/m1-demo.sh                     # 端到端 demo
+```
 
 生产路径（MySQL）见 `docs/demo/m1-walkthrough.md`。
