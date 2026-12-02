@@ -29,8 +29,31 @@ class SlugTest {
     }
 
     @Test
+    void truncatesByCodePointNotUtf16Unit() {
+        // U+10400 是增补平面字母（2 个 UTF-16 单元），按 code point 截断不能劈开代理对
+        String result = Slug.from("\uD801\uDC00".repeat(100));
+
+        assertThat(result.codePointCount(0, result.length())).isEqualTo(64);
+        assertThat(result.length()).isEqualTo(128);
+    }
+
+    @Test
+    void doesNotEndWithDashAfterTruncation() {
+        assertThat(Slug.from("a".repeat(63) + "-b")).doesNotEndWith("-");
+    }
+
+    @Test
     void appendsSuffix() {
         assertThat(Slug.withSuffix("demo", 1)).isEqualTo("demo");
         assertThat(Slug.withSuffix("demo", 2)).isEqualTo("demo-2");
+    }
+
+    @Test
+    void suffixKeepsTotalLengthWithin64() {
+        String longSlug = "x".repeat(64);
+        String result = Slug.withSuffix(longSlug, 1000);
+
+        assertThat(result).hasSizeLessThanOrEqualTo(64);
+        assertThat(result).endsWith("-1000");
     }
 }

@@ -19,13 +19,29 @@ class PathGuardTest {
     @Test
     void rejectsDotDotEscape() {
         assertThatThrownBy(() -> PathGuard.resolveInside(base, "../other/x.yml"))
+            .isInstanceOfSatisfying(ApiException.class, e ->
+                assertThat(e.code()).isEqualTo("INVALID_PATH"));
+    }
+
+    @Test
+    void rejectsNestedEscape() {
+        assertThatThrownBy(() -> PathGuard.resolveInside(base, "config/../../x.yml"))
             .isInstanceOf(ApiException.class)
             .hasMessageContaining("越界");
     }
 
     @Test
-    void rejectsAbsolutePath() {
-        assertThatThrownBy(() -> PathGuard.resolveInside(base, "C:/Windows/x.yml"))
+    void rejectsAbsolutePathOnAnyPlatform() {
+        // 用当前平台的根目录拼绝对路径：Windows 是 C:\，Linux 是 /
+        String absolute = base.getRoot().resolve("etc/passwd").toString();
+
+        assertThatThrownBy(() -> PathGuard.resolveInside(base, absolute))
+            .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void rejectsBlankRelativePath() {
+        assertThatThrownBy(() -> PathGuard.resolveInside(base, "  "))
             .isInstanceOf(ApiException.class);
     }
 }
