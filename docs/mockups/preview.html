@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CICD 控制台 · 视觉稿</title>
+<style>
+  :root{
+    --paper:#F2EFE6;
+    --paper-2:#E8E3D6;
+    --paper-3:#DED7C6;
+    --ink:#15150F;
+    --ink-2:#3D3B31;
+    --ink-3:#6B6659;
+    --rule:#CFC6B4;
+    --rule-2:#DCD5C4;
+    --signal:#C2410C;
+    --ok:#2C6350;
+    --bad:#9E2B1F;
+    --warn:#9A6A0B;
+    --idle:#7A7466;
+    --term:#13130F;
+    --term-2:#1C1C16;
+    --term-ink:#E6E1D3;
+    --sans:Bahnschrift,"Microsoft YaHei UI","Microsoft YaHei",-apple-system,sans-serif;
+    --display:"Bahnschrift SemiCondensed",Bahnschrift,"Microsoft YaHei UI",sans-serif;
+    --mono:"Cascadia Code","JetBrains Mono",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1440px;height:900px;overflow:hidden}
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    background:var(--paper);
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+  }
+  body::before{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+    background:
+      repeating-linear-gradient(0deg,rgba(21,21,15,.035) 0 1px,transparent 1px 28px),
+      repeating-linear-gradient(90deg,rgba(21,21,15,.035) 0 1px,transparent 1px 28px),
+      radial-gradient(120% 80% at 15% 0%,rgba(255,255,255,.55),transparent 60%);
+  }
+  .app{position:relative;z-index:1;height:900px;display:flex;flex-direction:column}
+
+  /* ---------- topbar ---------- */
+  .topbar{
+    height:60px;flex:0 0 60px;display:flex;align-items:center;
+    border-bottom:1px solid var(--ink);padding:0 24px;gap:20px;
+    background:linear-gradient(var(--paper),var(--paper));
+  }
+  .mark{display:flex;align-items:center;gap:10px}
+  .mark .glyph{
+    width:22px;height:22px;background:var(--ink);position:relative;
+  }
+  .mark .glyph::after{
+    content:"";position:absolute;inset:5px;background:var(--paper);
+  }
+  .mark .glyph::before{
+    content:"";position:absolute;left:9px;top:9px;width:4px;height:4px;background:var(--signal);z-index:2;
+  }
+  .wordmark{font-family:var(--display);font-size:17px;letter-spacing:.22em;font-weight:600}
+  .wordmark small{
+    display:block;font-family:var(--mono);font-size:9px;letter-spacing:.14em;
+    color:var(--ink-3);margin-top:2px;
+  }
+  .topbar .sep{width:1px;height:26px;background:var(--rule)}
+  .crumb{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+  .crumb b{color:var(--ink);font-weight:500}
+  .spacer{flex:1}
+  .pulse{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10.5px;color:var(--ink-2)}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--idle);flex:0 0 6px}
+  .dot.run{background:var(--signal);box-shadow:0 0 0 3px rgba(194,65,12,.15);animation:breathe 1.6s ease-in-out infinite}
+  .dot.ok{background:var(--ok)}
+  .dot.bad{background:var(--bad)}
+  .dot.warn{background:var(--warn)}
+  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* ---------- shell ---------- */
+  .shell{flex:1;display:flex;min-height:0}
+  .rail{
+    width:212px;flex:0 0 212px;border-right:1px solid var(--rule);
+    padding:18px 0 0;display:flex;flex-direction:column;
+  }
+  .rail .label{
+    font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--ink-3);
+    padding:0 20px 10px;
+  }
+  .nav a{
+    display:flex;align-items:center;gap:12px;padding:9px 20px;
+    color:var(--ink-2);text-decoration:none;font-size:12.5px;
+    border-left:2px solid transparent;
+  }
+  .nav a .n{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);width:14px}
+  .nav a.on{background:var(--paper-2);border-left-color:var(--ink);color:var(--ink);font-weight:600}
+  .nav a.on .n{color:var(--signal)}
+  .rail .grow{flex:1}
+  .rail .home{
+    border-top:1px solid var(--rule);padding:12px 20px;
+    font-family:var(--mono);font-size:9.5px;color:var(--ink-3);line-height:1.7;word-break:break-all;
+  }
+  .rail .home b{color:var(--ink-2);font-weight:500}
+
+  main{flex:1;min-width:0;overflow:hidden}
+  .screen{display:none;height:100%;overflow:hidden;padding:24px 30px 20px}
+  .screen.on{display:block}
+
+  /* ---------- shared bits ---------- */
+  .eyebrow{
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;color:var(--ink-3);
+    text-transform:uppercase;display:flex;align-items:center;gap:10px;
+  }
+  .eyebrow::after{content:"";height:1px;background:var(--rule);flex:1}
+  h1{font-family:var(--display);font-size:38px;line-height:1;letter-spacing:-.015em;font-weight:600}
+  h1 .thin{color:var(--ink-3);font-weight:400}
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;
+    border:1px solid var(--ink);background:transparent;color:var(--ink);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;cursor:pointer;
+    transition:.15s ease;
+  }
+  .btn:hover{background:var(--paper-2)}
+  .btn.solid{background:var(--ink);color:var(--paper)}
+  .btn.solid:hover{background:var(--signal);border-color:var(--signal)}
+  .btn.ghost{border-color:var(--rule);color:var(--ink-2)}
+  .btn.ghost:hover{border-color:var(--ink);color:var(--ink)}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;
+    border:1px solid var(--rule);font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;
+    color:var(--ink-2);background:rgba(255,255,255,.35);
+  }
+  .pill b{font-weight:600;color:var(--ink)}
+
+  /* ---------- projects ---------- */
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;margin-top:14px}
+  .page-head .sub{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);margin-top:8px}
+
+  .metrics{
+    display:grid;grid-template-columns:repeat(4,1fr);
+    border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);
+    margin:20px 0 22px;
+  }
+  .metric{padding:12px 16px 13px;border-right:1px solid var(--rule)}
+  .metric:last-child{border-right:0}
+  .metric .v{font-family:var(--display);font-size:26px;line-height:1;letter-spacing:-.02em}
+  .metric .v em{font-style:normal;font-size:12px;color:var(--ink-3);letter-spacing:0;margin-left:4px}
+  .metric .k{font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--ink-3);margin-top:6px}
+
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{
+    border:1px solid var(--ink);background:rgba(255,255,255,.4);
+    padding:16px 18px 14px 20px;position:relative;overflow:hidden;
+    transition:transform .18s ease, background .18s ease;
+  }
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--idle)}
+  .card.running::before{background:var(--signal)}
+  .card.ok::before{background:var(--ok)}
+  .card.bad::before{background:var(--bad)}
+  .card:hover{transform:translateY(-2px);background:rgba(255,255,255,.72)}
+  .card .row1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .card h3{font-family:var(--display);font-size:21px;font-weight:600;letter-spacing:-.01em}
+  .card .repo{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-top:5px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tags{display:flex;gap:6px;margin-top:11px}
+  .tag{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:var(--ink-3);
+    border:1px solid var(--rule-2);padding:2px 6px}
+  .card .build{
+    display:flex;align-items:center;gap:10px;margin-top:13px;padding-top:11px;
+    border-top:1px solid var(--rule-2);font-family:var(--mono);font-size:10.5px;color:var(--ink-2);
+  }
+  .card .build .no{color:var(--ink-3)}
+  .card .build .time{margin-left:auto;color:var(--ink-3);font-size:10px}
+  .imgtag{
+    margin-top:9px;font-family:var(--mono);font-size:10px;color:var(--ink-2);
+    background:var(--paper-2);padding:5px 7px;display:flex;justify-content:space-between;
+  }
+  .imgtag span{color:var(--ink-3)}
+  .card.running .imgtag{background:rgba(194,65,12,.09)}
+  .bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--paper-3);overflow:hidden}
+  .bar i{display:block;height:100%;width:38%;background:var(--signal);animation:slide 2.4s ease-in-out infinite}
+  @keyframes slide{0%{transform:translateX(-40%)}100%{transform:translateX(280%)}}
+
+  .recent{margin-top:22px;border-top:1px solid var(--ink)}
+  .recent .rh{display:flex;align-items:baseline;gap:10px;padding:10px 0 8px}
+  .recent .rh b{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink-3);
+    text-transform:uppercase;font-weight:500}
+  .recent .rh span{font-family:var(--mono);font-size:9px;color:var(--ink-3);margin-left:auto}
+  table.rt{width:100%;border-collapse:collapse}
+  table.rt th{
+    text-align:left;font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;
+    color:var(--ink-3);text-transform:uppercase;font-weight:500;
+    padding:0 10px 6px 0;border-bottom:1px solid var(--rule);
+  }
+  table.rt td{
+    padding:7px 10px 7px 0;border-bottom:1px solid var(--rule-2);
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-2);
+  }
+  table.rt td.b{color:var(--ink);font-family:var(--sans);font-size:12px}
+  table.rt td.num{color:var(--ink-3)}
+  table.rt td.r{text-align:right;padding-right:0}
+
+  /* ---------- settings ---------- */
+  .setgrid{display:grid;grid-template-columns:196px 1fr 320px;gap:0;margin-top:16px;
+    border-top:1px solid var(--ink);height:724px}
+  .setnav{padding-top:14px;border-right:1px solid var(--rule)}
+  .setnav a{display:block;padding:8px 14px 8px 0;font-size:12px;color:var(--ink-3);text-decoration:none;
+    border-left:2px solid transparent;padding-left:14px}
+  .setnav a.on{color:var(--ink);border-left-color:var(--signal);font-weight:600;background:var(--paper-2)}
+  .setform{padding:18px 28px 0;overflow:hidden}
+  .sect{margin-bottom:20px}
+  .sect h4{
+    font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink-3);
+    display:flex;align-items:center;gap:8px;margin-bottom:6px;text-transform:uppercase;
+  }
+  .sect h4 b{color:var(--signal);font-weight:500}
+  .field{padding:7px 0 9px;border-bottom:1px solid var(--rule-2)}
+  .field label{display:block;font-size:11px;color:var(--ink-2);margin-bottom:3px}
+  .field .inp{
+    font-family:var(--mono);font-size:11.5px;color:var(--ink);height:20px;line-height:20px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .field .inp.ph{color:#A79F8C}
+  .field .hint{font-family:var(--mono);font-size:9px;color:var(--ink-3);margin-top:3px}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+  .aside{border-left:1px solid var(--rule);padding:18px 20px;background:rgba(255,255,255,.28)}
+  .aside h5{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink-3);
+    text-transform:uppercase;margin-bottom:12px}
+  .dl{display:grid;grid-template-columns:78px 1fr;gap:9px 8px;font-size:11px}
+  .dl dt{color:var(--ink-3);font-family:var(--mono);font-size:9.5px;padding-top:1px}
+  .dl dd{font-family:var(--mono);font-size:10px;color:var(--ink);overflow-wrap:break-word;line-height:1.55}
+  .dl dd.hl{color:var(--signal)}
+  .note{
+    margin-top:16px;border:1px dashed var(--rule);padding:10px 11px;
+    font-family:var(--mono);font-size:9.5px;color:var(--ink-3);line-height:1.7;
+  }
+
+  /* ---------- build ---------- */
+  .bhead{display:flex;align-items:flex-start;justify-content:space-between}
+  .bhead .meta{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .chip{
+    font-family:var(--mono);font-size:10px;padding:4px 8px;border:1px solid var(--rule);
+    color:var(--ink-2);background:rgba(255,255,255,.4);
+  }
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.tag{border-color:var(--ink);color:var(--ink)}
+  .bactions{display:flex;gap:8px;padding-top:6px}
+
+  .bgrid{display:grid;grid-template-columns:304px 1fr;margin-top:16px;
+    border:1px solid var(--ink);height:706px;background:rgba(255,255,255,.35)}
+  .timeline{border-right:1px solid var(--ink);overflow:hidden}
+  .timeline .thead{
+    height:32px;display:flex;align-items:center;padding:0 14px;
+    border-bottom:1px solid var(--rule);font-family:var(--mono);font-size:9px;
+    letter-spacing:.14em;color:var(--ink-3);text-transform:uppercase;
+  }
+  .stage{display:grid;grid-template-columns:22px 1fr auto;gap:0 10px;padding:11px 14px;
+    border-bottom:1px solid var(--rule-2);position:relative;align-items:start}
+  .stage .idx{font-family:var(--mono);font-size:9px;color:var(--ink-3);padding-top:2px}
+  .stage .name{font-size:12px;color:var(--ink);line-height:1.2}
+  .stage .name small{display:block;font-family:var(--mono);font-size:8.5px;color:var(--ink-3);
+    letter-spacing:.08em;margin-top:3px}
+  .stage .dur{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);padding-top:2px}
+  .stage .st{display:flex;align-items:center;gap:5px;margin-top:6px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.04em}
+  .stage .st.i-ok{color:var(--ok)}
+  .stage .st.i-bad{color:var(--bad)}
+  .stage .st.i-warn{color:var(--warn)}
+  .stage .st.i-run{color:var(--signal)}
+  .stage .st.i-skip{color:var(--idle)}
+  .stage.done{background:rgba(44,99,80,.05)}
+  .stage.fail{background:rgba(158,43,31,.06)}
+  .stage.warn{background:rgba(154,106,11,.06)}
+  .stage.run{background:rgba(194,65,12,.07)}
+  .stage.run::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--signal)}
+  .stage.cur .name{font-weight:600}
+
+  .termbox{display:flex;flex-direction:column;background:var(--term);min-width:0}
+  .termhead{
+    height:32px;flex:0 0 32px;display:flex;align-items:center;gap:10px;padding:0 14px;
+    border-bottom:1px solid #2A2A21;color:#8E8877;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.06em;
+  }
+  .termhead .live{color:#D9A06A}
+  .termhead .right{margin-left:auto;color:#6E695B}
+  .logs{flex:1;padding:12px 16px;overflow:hidden;font-family:var(--mono);font-size:11px;line-height:1.72;color:var(--term-ink)}
+  .logs .ln{white-space:pre;display:flex;gap:10px}
+  .logs .pfx{color:#6E695B;flex:0 0 auto}
+  .logs .ok{color:#8FBF9A}
+  .logs .err{color:#E0836F}
+  .logs .warn{color:#D7B26A}
+  .logs .dim{color:#8E8877}
+  .logs .hl{color:#F2EFE6}
+  .termfoot{
+    height:30px;flex:0 0 30px;display:flex;align-items:center;gap:16px;padding:0 14px;
+    border-top:1px solid #2A2A21;font-family:var(--mono);font-size:9px;color:#6E695B;
+  }
+  .termfoot .on{color:#8FBF9A}
+  .termfoot .right{margin-left:auto}
+
+  /* ---------- preview ---------- */
+  .pvgrid{display:grid;grid-template-columns:300px 1fr;gap:0;margin-top:16px;
+    border:1px solid var(--ink);height:706px;background:rgba(255,255,255,.35)}
+  .pvsum{border-right:1px solid var(--ink);padding:16px 16px 0;overflow:hidden}
+  .pvsum h5{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink-3);
+    text-transform:uppercase;margin-bottom:12px}
+  .kv{margin-bottom:13px}
+  .kv .k{font-family:var(--mono);font-size:9px;color:var(--ink-3);letter-spacing:.06em}
+  .kv .v{font-family:var(--mono);font-size:10px;color:var(--ink);margin-top:3px;line-height:1.5;
+    overflow-wrap:break-word;background:var(--paper-2);padding:6px 7px}
+  .kv .v.em{color:var(--signal)}
+  .masknote{margin-top:6px;border:1px dashed var(--rule);padding:9px 10px;
+    font-family:var(--mono);font-size:9px;color:var(--ink-3);line-height:1.7}
+  .pvcode{display:flex;flex-direction:column;background:var(--term);min-width:0}
+  .pvtabs{height:34px;flex:0 0 34px;display:flex;align-items:center;gap:0;
+    border-bottom:1px solid #2A2A21;padding:0 6px}
+  .pvtabs .tab{
+    height:100%;display:flex;align-items:center;padding:0 14px;font-family:var(--mono);
+    font-size:10px;color:#8E8877;border-bottom:2px solid transparent;
+  }
+  .pvtabs .tab.on{color:#F2EFE6;border-bottom-color:var(--signal)}
+  .pvtabs .where{margin-left:auto;font-family:var(--mono);font-size:9px;color:#6E695B;padding-right:10px}
+  .code{flex:1;padding:12px 16px;font-family:var(--mono);font-size:11.5px;line-height:1.8;
+    color:var(--term-ink);overflow:hidden}
+  .code .c{color:#6E695B}
+  .code .k{color:#D9A06A}
+  .code .s{color:#8FBF9A}
+  .code .m{color:#E0836F}
+  .code .active{background:rgba(194,65,12,.16);display:inline-block;padding:0 3px}
+  .split{display:grid;grid-template-rows:1fr 1fr;gap:0;border-top:0}
+  .pane{overflow:hidden;display:flex;flex-direction:column}
+  .pane + .pane{border-top:1px solid #2A2A21}
+  .pane .ph{height:26px;display:flex;align-items:center;gap:8px;padding:0 16px;
+    background:#17170F;border-bottom:1px solid #24241C;
+    font-family:var(--mono);font-size:9px;color:#8E8877}
+  .pane .ph b{color:#C7C0AE;font-weight:500}
+  .pane .ph .badge{margin-left:auto;color:#D7B26A}
+
+  /* ---------- mock switcher (only for this static preview) ---------- */
+  .switcher{
+    position:fixed;right:18px;bottom:16px;z-index:50;display:flex;align-items:center;gap:2px;
+    background:var(--ink);padding:5px 6px;border-radius:2px;
+    box-shadow:0 6px 22px rgba(21,21,15,.22);
+  }
+  .switcher .lab{
+    font-family:var(--mono);font-size:8px;letter-spacing:.16em;color:#8E8877;
+    padding:0 8px 0 4px;
+  }
+  .switcher button{
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;
+    background:transparent;border:0;color:#CFC6B4;padding:5px 9px;cursor:pointer;border-radius:1px;
+  }
+  .switcher button:hover{background:#2A2A21;color:var(--paper)}
+  .switcher button.on{background:var(--paper);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= topbar ================= -->
+  <header class="topbar">
+    <div class="mark">
+      <div class="glyph"></div>
+      <div class="wordmark">CICD<small>SELF-HOSTED PIPELINE</small></div>
+    </div>
+    <div class="sep"></div>
+    <div class="crumb" id="crumb"><b>项目</b> / 全部</div>
+    <div class="spacer"></div>
+    <div class="pulse"><span class="dot run"></span>运行中 2</div>
+    <div class="pulse"><span class="dot"></span>排队 1</div>
+    <div class="pulse"><span class="dot ok"></span>今日成功 12</div>
+    <div class="pulse" style="color:var(--ink-3)">CICD_HOME ./data</div>
+  </header>
+
+  <div class="shell">
+    <!-- ================= rail ================= -->
+    <aside class="rail">
+      <div class="label">工作台</div>
+      <nav class="nav">
+        <a href="#" class="on"><span class="n">01</span>项目</a>
+        <a href="#"><span class="n">02</span>构建历史</a>
+        <a href="#"><span class="n">03</span>部署记录</a>
+        <a href="#"><span class="n">04</span>凭证与仓库</a>
+        <a href="#"><span class="n">05</span>全局设置</a>
+      </nav>
+      <div class="grow"></div>
+      <div class="home">
+        <b>runtime</b><br>
+        java 17 · mvn 3.9.9<br>
+        mysql 8 · 127.0.0.1<br>
+        docker — 未安装
+      </div>
+    </aside>
+
+    <main>
+
+      <!-- ================= 1. projects ================= -->
+      <section class="screen on" id="s-projects">
+        <div class="eyebrow">projects / 4 个项目</div>
+        <div class="page-head">
+          <div>
+            <h1>流水线 <span class="thin">/ 全部项目</span></h1>
+            <div class="sub">拉取 → 打包 → 打 tag → 镜像 → 部署，一条链路到底。</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn ghost">解析预览</button>
+            <button class="btn solid">＋ 新建项目</button>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><div class="v">2<em>/ 2</em></div><div class="k">运行中</div></div>
+          <div class="metric"><div class="v">1</div><div class="k">排队中</div></div>
+          <div class="metric"><div class="v">12</div><div class="k">今日成功</div></div>
+          <div class="metric"><div class="v" style="color:var(--bad)">1</div><div class="k">今日失败</div></div>
+        </div>
+
+        <div class="cards">
+
+          <article class="card running">
+            <div class="row1">
+              <h3>shop-api</h3>
+              <span class="pill"><span class="dot run"></span><b>RUNNING</b></span>
+            </div>
+            <div class="repo">git@git.internal:team/shop-api.git</div>
+            <div class="tags"><span class="tag">JAVA 17</span><span class="tag">MAVEN</span><span class="tag">DOCKER</span></div>
+            <div class="build"><span class="no">#37</span><span>BUILD</span><span class="dim">mvn package</span><span class="time">已跑 01:12</span></div>
+            <div class="imgtag"><span>image</span>registry.local/team/shop-api:v1.2.0-261202-03</div>
+            <div class="bar"><i></i></div>
+          </article>
+
+          <article class="card ok">
+            <div class="row1">
+              <h3>order-service</h3>
+              <span class="pill"><span class="dot ok"></span><b>SUCCESS</b></span>
+            </div>
+            <div class="repo">https://git.internal/team/order-service.git</div>
+            <div class="tags"><span class="tag">JAVA 17</span><span class="tag">MAVEN</span><span class="tag">COMPOSE</span></div>
+            <div class="build"><span class="no">#128</span><span>DEPLOY</span><span class="dim">compose up</span><span class="time">2 分钟前 · 03:41</span></div>
+            <div class="imgtag"><span>image</span>registry.local/team/order-service:v2.4.1-261202-01</div>
+          </article>
+
+          <article class="card bad">
+            <div class="row1">
+              <h3>gateway</h3>
+              <span class="pill"><span class="dot bad"></span><b>FAILED · BUILD</b></span>
+            </div>
+            <div class="repo">https://git.internal/team/gateway.git</div>
+            <div class="tags"><span class="tag">JAVA 17</span><span class="tag">MAVEN</span><span class="tag">DOCKER</span></div>
+            <div class="build"><span class="no">#64</span><span style="color:var(--bad)">exit 1</span><span class="dim">tests failed</span><span class="time">18 分钟前</span></div>
+            <div class="imgtag"><span>image</span>— 未产出</div>
+          </article>
+
+          <article class="card">
+            <div class="row1">
+              <h3>user-center</h3>
+              <span class="pill"><span class="dot"></span><b>QUEUED</b></span>
+            </div>
+            <div class="repo">https://git.internal/team/user-center.git</div>
+            <div class="tags"><span class="tag">JAVA 17</span><span class="tag">MAVEN</span><span class="tag">COMPOSE</span></div>
+            <div class="build"><span class="no">#9</span><span>等待调度</span><span class="dim">单项目互斥</span><span class="time">排队 00:26</span></div>
+            <div class="imgtag"><span>image</span>user-center:v0.9.0-261202-01</div>
+          </article>
+
+        </div>
+
+        <div class="recent">
+          <div class="rh"><b>最近构建</b><span>按开始时间倒序 · 保留最近 30 天</span></div>
+          <table class="rt">
+            <tr><th>项目</th><th>#</th><th>状态</th><th>停在阶段</th><th>tag</th><th>耗时</th><th class="r">开始</th></tr>
+            <tr><td class="b">shop-api</td><td class="num">#37</td><td style="color:var(--signal)">● RUNNING</td><td>DEPLOY</td><td>v1.2.0-261202-03</td><td>01:12</td><td class="r num">14:22:08</td></tr>
+            <tr><td class="b">order-service</td><td class="num">#128</td><td style="color:var(--ok)">● SUCCESS</td><td>DEPLOY</td><td>v2.4.1-261202-01</td><td>03:41</td><td class="r num">14:05:51</td></tr>
+            <tr><td class="b">gateway</td><td class="num">#64</td><td style="color:var(--bad)">● FAILED</td><td>BUILD · exit 1</td><td>—</td><td>00:47</td><td class="r num">13:58:12</td></tr>
+            <tr><td class="b">user-center</td><td class="num">#9</td><td class="num">○ QUEUED</td><td>—</td><td>—</td><td>—</td><td class="r num">14:21:42</td></tr>
+          </table>
+        </div>
+      </section>
+      <section class="screen" id="s-settings">
+        <div class="eyebrow">project / shop-api / settings</div>
+        <div class="page-head" style="margin-bottom:0">
+          <div>
+            <h1>项目设置 <span class="thin">/ shop-api</span></h1>
+            <div class="sub">留空 = 用约定。灰色字是本次实际生效的值，不是占位符。</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn ghost">解析预览</button>
+            <button class="btn solid">保存</button>
+          </div>
+        </div>
+
+        <div class="setgrid">
+          <nav class="setnav">
+            <a href="#" class="on">01 仓库</a>
+            <a href="#">02 构建</a>
+            <a href="#">03 镜像</a>
+            <a href="#">04 Docker</a>
+            <a href="#">05 部署</a>
+            <a href="#">06 变量表</a>
+            <a href="#">07 配置输出</a>
+          </nav>
+
+          <div class="setform">
+            <div class="sect">
+              <h4><b>01</b> 仓库</h4>
+              <div class="field">
+                <label>仓库地址</label>
+                <div class="inp">git@git.internal:team/shop-api.git</div>
+              </div>
+              <div class="twocol">
+                <div class="field">
+                  <label>默认分支</label>
+                  <div class="inp ph">main</div>
+                  <div class="hint">main 不存在时回落到 master</div>
+                </div>
+                <div class="field">
+                  <label>Git 凭证</label>
+                  <div class="inp">deploy-key（SSH）</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sect">
+              <h4><b>02</b> 构建</h4>
+              <div class="field">
+                <label>构建命令</label>
+                <div class="inp ph">mvn -B -DskipTests -Dfile.encoding=UTF-8 clean package</div>
+                <div class="hint">留空使用约定；多模块会自动追加 -pl &lt;module&gt; -am</div>
+              </div>
+              <div class="twocol">
+                <div class="field">
+                  <label>模块路径</label>
+                  <div class="inp">services/shop-api</div>
+                </div>
+                <div class="field">
+                  <label>产物匹配</label>
+                  <div class="inp ph">target/*.jar</div>
+                  <div class="hint">排除 sources / javadoc / original</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sect" style="margin-bottom:6px">
+              <h4><b>03</b> 镜像与部署</h4>
+              <div class="twocol">
+                <div class="field">
+                  <label>镜像仓库</label>
+                  <div class="inp">aliyun-hz（team 命名空间）</div>
+                </div>
+                <div class="field">
+                  <label>镜像名</label>
+                  <div class="inp ph">shop-api</div>
+                </div>
+              </div>
+              <div class="twocol">
+                <div class="field">
+                  <label>Dockerfile</label>
+                  <div class="inp ph">Dockerfile（仓库根目录）</div>
+                </div>
+                <div class="field">
+                  <label>Compose</label>
+                  <div class="inp ph">docker-compose.yml</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="aside">
+            <h5>当前解析结果</h5>
+            <dl class="dl">
+              <dt>分支</dt><dd>main</dd>
+              <dt>构建</dt><dd>mvn -B -DskipTests … -pl services/shop-api -am clean package</dd>
+              <dt>镜像</dt><dd class="hl">registry.local/team/shop-api:v1.2.0-261202-03</dd>
+              <dt>tag</dt><dd>v1.2.0-261202-03</dd>
+              <dt>Dockerfile</dt><dd>services/shop-api/Dockerfile</dd>
+              <dt>部署</dt><dd>docker compose -p shop-api up -d</dd>
+              <dt>工作区</dt><dd>./data/workspaces/shop-api/37</dd>
+              <dt>部署目录</dt><dd>./data/deploy/shop-api</dd>
+            </dl>
+            <div class="note">
+              预览永远显示「最终要执行的命令与路径」。<br>
+              约定值以灰色呈现，改动会在保存前即时重算。
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= 3. build ================= -->
+      <section class="screen" id="s-build">
+        <div class="eyebrow">build / shop-api / #37</div>
+        <div class="bhead">
+          <div>
+            <h1>构建 #37 <span class="thin">· shop-api</span></h1>
+            <div class="meta">
+              <span class="chip tag">v1.2.0-261202-03</span>
+              <span class="chip">branch <b>main</b></span>
+              <span class="chip">commit <b>a1b2c3d</b></span>
+              <span class="chip">registry.local/team/shop-api</span>
+            </div>
+          </div>
+          <div class="bactions">
+            <button class="btn ghost">重推 tag</button>
+            <button class="btn">取消构建</button>
+          </div>
+        </div>
+
+        <div class="bgrid">
+          <div class="timeline">
+            <div class="thead">7 阶段 / 顺序固定</div>
+
+            <div class="stage done">
+              <div class="idx">01</div>
+              <div>
+                <div class="name">拉取代码<small>CLONE</small></div>
+                <div class="st i-ok">● SUCCESS</div>
+              </div>
+              <div class="dur">00:04</div>
+            </div>
+
+            <div class="stage done">
+              <div class="idx">02</div>
+              <div>
+                <div class="name">Maven 打包<small>BUILD</small></div>
+                <div class="st i-ok">● SUCCESS · exit 0</div>
+              </div>
+              <div class="dur">01:12</div>
+            </div>
+
+            <div class="stage warn">
+              <div class="idx">03</div>
+              <div>
+                <div class="name">打 tag<small>TAG</small></div>
+                <div class="st i-warn">▲ WARNING · push 失败</div>
+              </div>
+              <div class="dur">00:02</div>
+            </div>
+
+            <div class="stage done">
+              <div class="idx">04</div>
+              <div>
+                <div class="name">构建镜像<small>IMAGE</small></div>
+                <div class="st i-ok">● SUCCESS</div>
+              </div>
+              <div class="dur">00:38</div>
+            </div>
+
+            <div class="stage">
+              <div class="idx">05</div>
+              <div>
+                <div class="name">推送镜像<small>PUSH</small></div>
+                <div class="st i-skip">– SKIPPED · 未配置仓库</div>
+              </div>
+              <div class="dur">—</div>
+            </div>
+
+            <div class="stage done">
+              <div class="idx">06</div>
+              <div>
+                <div class="name">准备部署目录<small>PREPARE</small></div>
+                <div class="st i-ok">● SUCCESS</div>
+              </div>
+              <div class="dur">00:01</div>
+            </div>
+
+            <div class="stage run cur">
+              <div class="idx">07</div>
+              <div>
+                <div class="name">启动容器<small>DEPLOY</small></div>
+                <div class="st i-run">● RUNNING · compose up</div>
+              </div>
+              <div class="dur">00:09</div>
+            </div>
+          </div>
+
+          <div class="termbox">
+            <div class="termhead">
+              <span>build.log</span>
+              <span class="live">● live</span>
+              <span class="right">offset 18,432 · utf-8</span>
+            </div>
+            <div class="logs">
+<div class="ln"><span class="pfx">[CLONE]  </span><span class="hl">$ git clone --shared repos/shop-api.git workspaces/shop-api/37</span></div>
+<div class="ln"><span class="pfx">[CLONE]  </span><span class="ok">✓ checkout a1b2c3d · main · 22 commits ahead of v1.1.9</span></div>
+<div class="ln"><span class="pfx">[CLONE]  </span><span class="dim">pom version 1.2.0 · module services/shop-api</span></div>
+<div class="ln"><span class="pfx">[BUILD]  </span><span class="hl">$ mvn -B -DskipTests -Dfile.encoding=UTF-8 -pl services/shop-api -am clean package</span></div>
+<div class="ln"><span class="pfx">[BUILD]  </span><span class="dim">[INFO] Building shop-api 1.2.0</span></div>
+<div class="ln"><span class="pfx">[BUILD]  </span><span class="dim">[INFO] Compiling 42 source files to target/classes</span></div>
+<div class="ln"><span class="pfx">[BUILD]  </span><span class="ok">[INFO] BUILD SUCCESS · 01:12</span></div>
+<div class="ln"><span class="pfx">[BUILD]  </span><span class="ok">✓ target/shop-api-1.2.0.jar · 48.2 MB</span></div>
+<div class="ln"><span class="pfx">[TAG]    </span><span class="warn">warning: 推送 tag 失败，本地 tag 已创建</span></div>
+<div class="ln"><span class="pfx">[TAG]    </span><span class="dim">  ! [remote rejected] v1.2.0-261202-03 (protected branch hook)</span></div>
+<div class="ln"><span class="pfx">[TAG]    </span><span class="ok">✓ 本地 tag v1.2.0-261202-03 @ a1b2c3d</span></div>
+<div class="ln"><span class="pfx">[IMAGE]  </span><span class="hl">$ docker build -t registry.local/team/shop-api:v1.2.0-261202-03 .</span></div>
+<div class="ln"><span class="pfx">[IMAGE]  </span><span class="dim">#1 [internal] load build definition from Dockerfile</span></div>
+<div class="ln"><span class="pfx">[IMAGE]  </span><span class="dim">#8 exporting layers 1.4s done</span></div>
+<div class="ln"><span class="pfx">[IMAGE]  </span><span class="ok">✓ image built · 182 MB · 00:38</span></div>
+<div class="ln"><span class="pfx">[PUSH]   </span><span class="dim">skip: registry_id 为空，跳过推送</span></div>
+<div class="ln"><span class="pfx">[PREPARE]</span><span class="hl">$ docker compose -p shop-api config -q</span></div>
+<div class="ln"><span class="pfx">[PREPARE]</span><span class="ok">✓ 写入 .env（3 个变量，1 个敏感值已脱敏）</span></div>
+<div class="ln"><span class="pfx">[PREPARE]</span><span class="ok">✓ 写入 config/application-prod.yml</span></div>
+<div class="ln"><span class="pfx">[DEPLOY] </span><span class="hl">$ docker compose -p shop-api up -d --remove-orphans</span></div>
+<div class="ln"><span class="pfx">[DEPLOY] </span><span class="dim"> Container shop-api  Recreate</span></div>
+<div class="ln"><span class="pfx">[DEPLOY] </span><span class="dim"> Container shop-api  Started</span></div>
+<div class="ln"><span class="pfx">[DEPLOY] </span><span class="warn">… 等待 10s 后检查容器状态</span></div>
+<div class="ln"><span class="pfx">[DEPLOY] </span><span class="dim"> · 健康检查 00:03 / 00:10</span></div>
+<div class="ln"><span class="pfx">▍</span><span class="dim"> </span></div>
+            </div>
+            <div class="termfoot">
+              <span class="on">● 实时</span>
+              <span>自动跟随 开</span>
+              <span>SSE · 重连 0 次</span>
+              <span class="right">Ctrl+F 搜索 · ⌘K 跳阶段</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 4. preview ================= -->
+      <section class="screen" id="s-preview">
+        <div class="eyebrow">project / shop-api / 解析预览</div>
+        <div class="page-head" style="margin-bottom:0">
+          <div>
+            <h1>解析预览 <span class="thin">/ 这次真正要执行的东西</span></h1>
+            <div class="sub">敏感值已脱敏；文件实际写入时使用真实值。</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn ghost">关闭</button>
+            <button class="btn solid">按此构建</button>
+          </div>
+        </div>
+
+        <div class="pvgrid">
+          <div class="pvsum">
+            <h5>解析结果</h5>
+            <div class="kv"><div class="k">构建命令</div><div class="v">mvn -B -DskipTests -Dfile.encoding=UTF-8 -pl services/shop-api -am clean package</div></div>
+            <div class="kv"><div class="k">工作区</div><div class="v">./data/workspaces/shop-api/37</div></div>
+            <div class="kv"><div class="k">部署目录</div><div class="v">./data/deploy/shop-api</div></div>
+            <div class="kv"><div class="k">镜像</div><div class="v em">registry.local/team/shop-api:v1.2.0-261202-03</div></div>
+            <div class="kv"><div class="k">compose 服务</div><div class="v">shop-api  （端口 8080:8080，卷 ./logs）</div></div>
+            <div class="masknote">
+              变量 spring.datasource.password 标记为敏感，<br>
+              在预览、日志、快照中显示为 ********，<br>
+              仅在生成的 .env / yml 中写入真实值。
+            </div>
+          </div>
+
+          <div class="pvcode">
+            <div class="pvtabs">
+              <div class="tab on">.env</div>
+              <div class="tab">config/application-prod.yml</div>
+              <div class="tab">docker-compose.yml</div>
+              <div class="where">deploy/shop-api/</div>
+            </div>
+            <div class="split">
+              <div class="pane">
+                <div class="ph"><b>.env</b><span>· 6 行 · 权限 600</span><span class="badge">1 个值已脱敏</span></div>
+                <div class="code">
+<div><span class="k">SPRING_PROFILES_ACTIVE</span>=<span class="s">prod</span></div>
+<div><span class="k">SPRING_DATASOURCE_URL</span>=<span class="s">jdbc:mysql://db:3306/shop</span></div>
+<div><span class="k">SPRING_DATASOURCE_USERNAME</span>=<span class="s">shop</span></div>
+<div><span class="k">SPRING_DATASOURCE_PASSWORD</span>=<span class="m">********</span></div>
+<div><span class="k">APP_LOG_LEVEL</span>=<span class="s">info</span></div>
+<div><span class="k">IMAGE_TAG</span>=<span class="s">v1.2.0-261202-03</span></div>
+                </div>
+              </div>
+              <div class="pane">
+                <div class="ph"><b>config/application-prod.yml</b><span>· 挂载到 /app/config</span></div>
+                <div class="code">
+<div><span class="c"># 由变量表渲染，key 点号 → 层级</span></div>
+<div><span class="k">spring</span>:</div>
+<div>  <span class="k">datasource</span>:</div>
+<div>    <span class="k">url</span>: <span class="s">jdbc:mysql://db:3306/shop</span></div>
+<div>    <span class="k">username</span>: <span class="s">shop</span></div>
+<div>    <span class="k">password</span>: <span class="m">********</span></div>
+<div><span class="k">app</span>:</div>
+<div>  <span class="k">log-level</span>: <span class="s">info</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="switcher">
+  <span class="lab">视觉稿</span>
+  <button data-s="projects">项目</button>
+  <button data-s="settings">设置</button>
+  <button data-s="build">构建</button>
+  <button data-s="preview">预览</button>
+</div>
+
+<script>
+  var titles = {
+    projects: '<b>项目</b> / 全部',
+    settings: '<b>项目</b> / shop-api / 设置',
+    build: '<b>项目</b> / shop-api / 构建 #37',
+    preview: '<b>项目</b> / shop-api / 解析预览'
+  };
+
+  function show(s, push) {
+    document.querySelectorAll('.screen').forEach(function(el){
+      el.classList.toggle('on', el.id === 's-' + s);
+    });
+    document.getElementById('crumb').innerHTML = titles[s] || titles.projects;
+    document.querySelectorAll('.switcher button').forEach(function(b){
+      b.classList.toggle('on', b.dataset.s === s);
+    });
+    if (push) { history.replaceState(null, '', '?s=' + s); }
+  }
+
+  document.querySelectorAll('.switcher button').forEach(function(b){
+    b.addEventListener('click', function(){ show(b.dataset.s, true); });
+  });
+
+  show(new URLSearchParams(location.search).get('s') || 'projects', false);
+</script>
+</body>
+</html>
