@@ -1705,6 +1705,13 @@ public record TagOutcome(String tag, PushStatus status, String message) {
 
 `pushTag` 不抛异常，由调用方决定降级为 WARNING（M3 的 TagStage 依赖这个行为）。
 
+**实现修订（Task 6 评审后）：**
+
+- 创建 tag 的 argv 必须带 `-c user.name=cicd -c user.email=cicd@local`：annotated tag 需要 tagger 身份，干净的 CI 主机没有全局 git config，否则报 `unable to auto-detect email address`
+- 新增 `pushTagWithDetails(Path, String, GitAuth) : TagOutcome`，失败时 `message` 为脱敏后的 git 输出（末 20 行、≤2000 字符），超时为 `"命令超时"`；`pushTag` 委托它并只返回状态
+- 推送 argv 为 `push origin -- refs/tags/<tag>`
+- 测试断言 `%(taggername)`/`%(taggeremail)` 均为 `cicd`，并验证重复 tag 不会覆盖原对象
+
 - [ ] **Step 4: 运行确认通过**
 
 Run: `cd backend && ./mvnw -q test -Dtest=GitTagTest`
