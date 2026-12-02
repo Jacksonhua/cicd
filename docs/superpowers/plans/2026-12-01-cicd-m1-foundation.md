@@ -243,9 +243,12 @@ backend/
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
-          <!-- 默认 surefire 不匹配 *IT，这里显式纳入，保证 ./mvnw test 跑全量 -->
+          <!-- 保留 surefire 默认模式（*Test / Test* / *Tests / *TestCase），再补 *IT -->
           <includes>
             <include>**/*Test.java</include>
+            <include>**/Test*.java</include>
+            <include>**/*Tests.java</include>
+            <include>**/*TestCase.java</include>
             <include>**/*IT.java</include>
           </includes>
         </configuration>
@@ -296,7 +299,6 @@ spring:
     url: jdbc:h2:mem:cicd;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
     username: sa
     password:
-    driver-class-name: org.h2.Driver
   jpa:
     hibernate:
       ddl-auto: none
