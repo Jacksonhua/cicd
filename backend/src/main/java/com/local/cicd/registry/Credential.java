@@ -34,7 +34,7 @@ public class Credential {
     @Column(length = 200)
     private String username;
 
-    @Column(nullable = false, length = 2000)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String secretEnc;
 
     @Column(nullable = false)

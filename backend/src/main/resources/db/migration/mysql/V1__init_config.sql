@@ -3,7 +3,7 @@ CREATE TABLE git_credential (
     name        VARCHAR(100) NOT NULL,
     type        VARCHAR(20)  NOT NULL,
     username    VARCHAR(200) NULL,
-    secret_enc  VARCHAR(2000) NOT NULL,
+    secret_enc  TEXT         NOT NULL,
     created_at  DATETIME(6)  NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_git_credential_name (name)

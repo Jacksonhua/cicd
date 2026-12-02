@@ -1,6 +1,7 @@
 package com.local.cicd.registry;
 
 import com.local.cicd.common.ApiException;
+import com.local.cicd.common.Masker;
 import com.local.cicd.common.RegistryHost;
 import com.local.cicd.common.SecretCipher;
 import com.local.cicd.registry.dto.RegistryRequest;
@@ -38,6 +39,7 @@ public class RegistryService {
 
     @Transactional
     public Registry create(RegistryRequest request) {
+        requireNameAvailable(request.name(), null);
         Registry r = new Registry();
         r.setCreatedAt(LocalDateTime.now());
         apply(r, request);
@@ -47,13 +49,28 @@ public class RegistryService {
     @Transactional
     public Registry update(long id, RegistryRequest request) {
         Registry r = get(id);
+        requireNameAvailable(request.name(), id);
         apply(r, request);
         return repository.save(r);
     }
 
     @Transactional
     public void delete(long id) {
-        repository.delete(get(id));
+        Registry r = get(id);
+        if (repository.countProjectsUsing(id) > 0) {
+            throw ApiException.conflict("REGISTRY_IN_USE",
+                "镜像仓库仍被项目引用，无法删除: " + id);
+        }
+        repository.delete(r);
+    }
+
+    private void requireNameAvailable(String name, Long excludeId) {
+        boolean taken = excludeId == null
+            ? repository.existsByName(name)
+            : repository.existsByNameAndIdNot(name, excludeId);
+        if (taken) {
+            throw ApiException.conflict("REGISTRY_NAME_TAKEN", "镜像仓库名称已存在: " + name);
+        }
     }
 
     private Registry get(long id) {
@@ -63,8 +80,16 @@ public class RegistryService {
     }
 
     private void apply(Registry r, RegistryRequest request) {
+        if (Masker.MASK.equals(request.password())) {
+            throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED",
+                "不能保存脱敏占位符，请重新输入密钥");
+        }
+        String host = RegistryHost.normalize(request.host());
+        if (host.isEmpty()) {
+            throw ApiException.badRequest("INVALID_REGISTRY_HOST", "镜像仓库地址不能为空");
+        }
         r.setName(request.name());
-        r.setHost(RegistryHost.normalize(request.host()));
+        r.setHost(host);
         r.setNamespace(request.namespace());
         r.setUsername(request.username());
         r.setPasswordEnc(cipher.encrypt(request.password()));
