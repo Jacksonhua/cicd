@@ -1,13 +1,16 @@
 package com.local.cicd.exec;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,15 +24,19 @@ public class ProcessCommandRunner implements CommandRunner {
 
     private static final int MAX_CAPTURE_CHARS = 256 * 1024;
     private static final Duration GRACEFUL_KILL_WAIT = Duration.ofSeconds(5);
+    private static final Duration POST_KILL_WAIT = Duration.ofSeconds(10);
+    private static final Duration READER_JOIN_WAIT = Duration.ofSeconds(10);
 
     @Override
     public CommandResult run(CommandSpec spec, OutputSink sink) {
         Instant start = Instant.now();
-        StringBuilder captured = new StringBuilder();
+        Capture capture = new Capture();
 
         ProcessBuilder builder = new ProcessBuilder(spec.argv());
         builder.directory(spec.workDir().toFile());
         builder.redirectErrorStream(true);
+        // Redirect.DISCARD 只对输出有效；输入用系统空设备，避免子进程读 stdin 挂住
+        builder.redirectInput(ProcessBuilder.Redirect.from(nullDevice()));
         builder.environment().clear();
         Map<String, String> parent = System.getenv();
         for (String key : ENV_ALLOWLIST) {
@@ -39,78 +46,137 @@ public class ProcessCommandRunner implements CommandRunner {
             }
         }
         builder.environment().putAll(spec.env());
+        // 白名单与显式 env 都不能覆盖：git 缺凭据时必须立刻失败，不能挂起等输入
         builder.environment().put("GIT_TERMINAL_PROMPT", "0");
 
+        Process process;
         try {
-            Process process = builder.start();
+            process = builder.start();
+        } catch (Exception e) {
+            throw new CommandExecutionException("命令启动失败: " + spec.describe(), e);
+        }
 
-            Thread reader = new Thread(() -> pump(process, sink, captured),
-                "cmd-output-" + process.pid());
-            reader.setDaemon(true);
-            reader.start();
+        Thread reader = new Thread(() -> pump(process, sink, capture),
+            "cmd-output-" + process.pid());
+        reader.setDaemon(true);
+        reader.start();
 
-            boolean finished = process.waitFor(spec.timeout().toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
-            boolean timedOut = false;
+        List<ProcessHandle> descendants = List.of();
+        boolean timedOut = false;
+        int exitCode = -1;
+        try {
+            boolean finished = process.waitFor(spec.timeout().toMillis(), TimeUnit.MILLISECONDS);
             if (!finished) {
                 timedOut = true;
-                killTree(process);
+                // 在 destroy 之前快照：父进程先死时后代会被 reparent，之后再取就找不到了
+                descendants = snapshotDescendants(process);
+                killTree(process, descendants);
             }
-            process.waitFor();
-            reader.join(GRACEFUL_KILL_WAIT.toMillis());
 
-            String output = captured.length() > MAX_CAPTURE_CHARS
-                ? captured.substring(0, MAX_CAPTURE_CHARS) + "\n…(truncated)"
-                : captured.toString();
+            // 有界等待：即使进程树没被彻底清理，也不能让工作线程永久挂起
+            if (process.waitFor(POST_KILL_WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
+                exitCode = process.exitValue();
+            } else {
+                timedOut = true;
+                exitCode = -1;
+            }
 
-            return new CommandResult(process.exitValue(), timedOut,
-                Duration.between(start, Instant.now()), output);
-        } catch (Exception e) {
-            throw new CommandExecutionException("命令启动失败: " + String.join(" ", spec.argv()), e);
+            // 进程已死时管道会到 EOF；即使读取线程异常，Capture.output() 也是线程安全的
+            reader.join(READER_JOIN_WAIT.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            List<ProcessHandle> remaining =
+                descendants.isEmpty() ? snapshotDescendants(process) : descendants;
+            forceKill(process, remaining);
+            throw new CommandExecutionException("命令被中断: " + spec.describe(), null);
         }
+
+        return new CommandResult(exitCode, timedOut,
+            Duration.between(start, Instant.now()), capture.output());
     }
 
-    private static void pump(Process process, OutputSink sink, StringBuilder captured) {
+    private static void pump(Process process, OutputSink sink, Capture capture) {
         try (BufferedReader reader = new BufferedReader(
             new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             StringBuilder line = new StringBuilder();
+            boolean lastWasCR = false;
             int ch;
             while ((ch = reader.read()) != -1) {
-                if (ch == '\n' || ch == '\r') {
-                    flushLine(line, sink, captured);
+                if (ch == '\r') {
+                    capture.accept(line.toString(), sink);
+                    line.setLength(0);
+                    lastWasCR = true;
+                } else if (ch == '\n') {
+                    // \r\n 只算一次换行；真正的空行（连续 \n）仍然保留
+                    if (!lastWasCR) {
+                        capture.accept(line.toString(), sink);
+                        line.setLength(0);
+                    }
+                    lastWasCR = false;
                 } else {
                     line.append((char) ch);
+                    lastWasCR = false;
                 }
             }
-            flushLine(line, sink, captured);
+            if (line.length() > 0) {
+                capture.accept(line.toString(), sink);
+            }
         } catch (Exception ignored) {
             // 进程被杀时管道会提前关闭，属于预期
         }
     }
 
-    private static void flushLine(StringBuilder line, OutputSink sink, StringBuilder captured) {
-        if (line.length() == 0) {
-            return;
+    private static List<ProcessHandle> snapshotDescendants(Process process) {
+        try {
+            return process.descendants().toList();
+        } catch (RuntimeException e) {
+            return List.of();
         }
-        String text = line.toString();
-        line.setLength(0);
-        if (captured.length() < MAX_CAPTURE_CHARS) {
-            captured.append(text).append('\n');
-        }
-        sink.accept(text);
     }
 
-    private static void killTree(Process process) {
-        process.descendants().forEach(ProcessHandle::destroy);
+    private static void killTree(Process process, List<ProcessHandle> descendants)
+            throws InterruptedException {
         process.destroy();
-        try {
-            if (!process.waitFor(GRACEFUL_KILL_WAIT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)) {
-                process.descendants().forEach(ProcessHandle::destroyForcibly);
-                process.destroyForcibly();
+        process.waitFor(GRACEFUL_KILL_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+        // 用超时前的快照，父进程死后后代已被 reparent，不能再依赖 descendants()
+        descendants.forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+    }
+
+    private static void forceKill(Process process, List<ProcessHandle> descendants) {
+        descendants.forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+    }
+
+    private static File nullDevice() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return new File(os.contains("win") ? "NUL" : "/dev/null");
+    }
+
+    private static final class Capture {
+
+        private final StringBuilder buffer = new StringBuilder();
+        private boolean truncated;
+
+        void accept(String line, OutputSink sink) {
+            synchronized (this) {
+                if (!truncated) {
+                    if (buffer.length() + line.length() + 1 > MAX_CAPTURE_CHARS) {
+                        truncated = true;
+                    } else {
+                        buffer.append(line).append('\n');
+                    }
+                }
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly();
+            // sink 可能很慢，不能持有锁调用
+            sink.accept(line);
+        }
+
+        synchronized String output() {
+            if (!truncated) {
+                return buffer.toString();
+            }
+            return buffer + "\n…(truncated)";
         }
     }
 }

@@ -2,15 +2,28 @@ package com.local.cicd.exec;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public record CommandSpec(List<String> argv, Path workDir, Map<String, String> env,
                           Duration timeout) {
 
+    private static final Pattern URL_USERINFO =
+        Pattern.compile("([A-Za-z][A-Za-z0-9+.\\-]*://)[^/@\\s]+@");
+
+    private static final List<String> SENSITIVE_KEY_FRAGMENTS = List.of(
+        "http.extraheader", "token", "password", "secret");
+
     public CommandSpec {
         if (argv == null || argv.isEmpty()) {
             throw new IllegalArgumentException("argv 不能为空");
+        }
+        if (workDir == null) {
+            throw new IllegalArgumentException("workDir 不能为空");
         }
         argv = List.copyOf(argv);
         env = env == null ? Map.of() : Map.copyOf(env);
@@ -28,8 +41,49 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
     }
 
     public CommandSpec withEnv(Map<String, String> extra) {
-        java.util.Map<String, String> merged = new java.util.HashMap<>(env);
-        merged.putAll(extra);
+        Map<String, String> merged = new HashMap<>(env);
+        if (extra != null) {
+            merged.putAll(extra);
+        }
         return new CommandSpec(argv, workDir, merged, timeout);
+    }
+
+    /**
+     * 用于日志/异常的命令描述，敏感参数会被打码：
+     * {@code --password} 的后一个参数、敏感键的 {@code =} 值、URL 中的 userinfo。
+     */
+    public String describe() {
+        List<String> parts = new ArrayList<>(argv.size());
+        boolean maskNext = false;
+        for (String arg : argv) {
+            if (maskNext) {
+                parts.add("***");
+                maskNext = false;
+                continue;
+            }
+            if (arg.equalsIgnoreCase("--password")) {
+                parts.add(arg);
+                maskNext = true;
+                continue;
+            }
+            String masked = arg;
+            int equals = masked.indexOf('=');
+            if (equals > 0 && isSensitiveKey(masked.substring(0, equals))) {
+                masked = masked.substring(0, equals) + "=***";
+            }
+            masked = URL_USERINFO.matcher(masked).replaceAll("$1***@");
+            parts.add(masked);
+        }
+        return String.join(" ", parts);
+    }
+
+    private static boolean isSensitiveKey(String key) {
+        String lower = key.toLowerCase(Locale.ROOT);
+        for (String fragment : SENSITIVE_KEY_FRAGMENTS) {
+            if (lower.contains(fragment)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

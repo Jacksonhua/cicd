@@ -2,12 +2,14 @@ package com.local.cicd.exec;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ProcessCommandRunnerTest {
 
@@ -55,18 +57,75 @@ class ProcessCommandRunnerTest {
     }
 
     @Test
-    void killsProcessOnTimeout() {
-        CommandSpec slow = (WINDOWS
-            ? CommandSpec.of(Path.of("."), "cmd.exe", "/c", "ping -n 6 127.0.0.1 >nul")
-            : CommandSpec.of(Path.of("."), "sh", "-c", "sleep 5"))
-            .withTimeout(Duration.ofSeconds(1));
+    void gitTerminalPromptCannotBeOverridden() {
+        CommandResult result = runner.run(
+            shell(WINDOWS ? "echo %GIT_TERMINAL_PROMPT%" : "echo $GIT_TERMINAL_PROMPT")
+                .withEnv(Map.of("GIT_TERMINAL_PROMPT", "1")),
+            line -> { });
+
+        assertThat(result.output().trim()).isEqualTo("0");
+    }
+
+    @Test
+    void killsProcessOnTimeout(@TempDir Path tempDir) throws Exception {
+        Path marker = tempDir.resolve("marker.txt");
+        String command = WINDOWS
+            ? "ping -n 6 127.0.0.1 >nul & echo late> \"" + marker + "\""
+            : "sleep 5; echo late > '" + marker + "'";
+        CommandSpec slow = shell(command).withTimeout(Duration.ofSeconds(1));
 
         long start = System.nanoTime();
         CommandResult result = runner.run(slow, line -> { });
+        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(result.timedOut()).isTrue();
         assertThat(result.success()).isFalse();
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(15));
+        assertThat(elapsed).isLessThan(Duration.ofSeconds(15));
+
+        Thread.sleep(6000);
+        assertThat(marker).doesNotExist();
+    }
+
+    @Test
+    void killsDescendantsOnTimeout(@TempDir Path tempDir) throws Exception {
+        Path marker = tempDir.resolve("marker.txt");
+        CommandSpec slow;
+        if (WINDOWS) {
+            Path script = tempDir.resolve("child.ps1");
+            Files.writeString(script,
+                "Start-Sleep -Seconds 4\nSet-Content -LiteralPath '" + marker + "' -Value late\n");
+            slow = CommandSpec.of(Path.of("."), "cmd.exe", "/c", "powershell",
+                    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.toString())
+                .withTimeout(Duration.ofSeconds(2));
+        } else {
+            slow = CommandSpec.of(Path.of("."), "sh", "-c",
+                    "sh -c 'sleep 4; echo late > \"" + marker + "\"'")
+                .withTimeout(Duration.ofSeconds(2));
+        }
+
+        CommandResult result = runner.run(slow, line -> { });
+
+        assertThat(result.timedOut()).isTrue();
+        Thread.sleep(6000);
+        assertThat(marker).doesNotExist();
+    }
+
+    @Test
+    void crlfDoesNotEmitEmptyLines() {
+        List<String> lines = new ArrayList<>();
+
+        runner.run(shell(WINDOWS ? "echo a&&echo b" : "printf 'a\\r\\nb\\r\\n'"), lines::add);
+
+        assertThat(lines).contains("a", "b").doesNotContain("");
+    }
+
+    @Test
+    void preservesRealBlankLines() {
+        List<String> lines = new ArrayList<>();
+
+        runner.run(shell(WINDOWS ? "echo a&&echo.&&echo b" : "printf 'a\\n\\nb\\n'"), lines::add);
+
+        assertThat(lines).contains("a", "", "b");
     }
 
     @Test
