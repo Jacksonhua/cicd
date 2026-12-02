@@ -8,12 +8,16 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 @Component
 public class PomVersionReader {
@@ -37,11 +41,11 @@ public class PomVersionReader {
     public String parse(String xml) {
         Element project = root(xml);
         String raw = directText(project, "version");
-        if (raw == null) {
+        if (isBlank(raw)) {
             Element parent = directChild(project, "parent");
             raw = parent == null ? null : directText(parent, "version");
         }
-        if (raw == null) {
+        if (isBlank(raw)) {
             throw new PomVersionException("pom 中没有 version，也没有可继承的 parent version");
         }
         return interpolate(raw, properties(project));
@@ -74,6 +78,10 @@ public class PomVersionReader {
         return value.trim();
     }
 
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
     private static Map<String, String> properties(Element project) {
         Map<String, String> map = new HashMap<>();
         Element props = directChild(project, "properties");
@@ -94,8 +102,26 @@ public class PomVersionReader {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            Document document = factory.newDocumentBuilder()
-                .parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            // 坏 pom 由 PomVersionException 统一归因，避免 Xerces 直接写 stderr 污染构建日志
+            builder.setErrorHandler(new ErrorHandler() {
+                @Override
+                public void warning(SAXParseException exception) {
+                    // 忽略告警
+                }
+
+                @Override
+                public void error(SAXParseException exception) throws SAXException {
+                    throw exception;
+                }
+
+                @Override
+                public void fatalError(SAXParseException exception) throws SAXException {
+                    throw exception;
+                }
+            });
+            Document document = builder.parse(
+                new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
             return document.getDocumentElement();
         } catch (Exception e) {
             throw new PomVersionException("pom XML 解析失败", e);

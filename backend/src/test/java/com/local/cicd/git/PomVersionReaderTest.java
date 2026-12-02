@@ -39,6 +39,19 @@ class PomVersionReaderTest {
     }
 
     @Test
+    void prefersProjectVersionOverParentVersion() {
+        assertThat(reader.read(Path.of(fixture("both.xml")))).isEqualTo("3.1.0");
+    }
+
+    @Test
+    void failsOnBlankVersion() {
+        assertThatThrownBy(() -> reader.parse("""
+            <project><version></version></project>
+            """))
+            .isInstanceOf(PomVersionException.class);
+    }
+
+    @Test
     void failsWhenNoVersionAnywhere() {
         assertThatThrownBy(() -> reader.parse("""
             <project><artifactId>x</artifactId></project>
