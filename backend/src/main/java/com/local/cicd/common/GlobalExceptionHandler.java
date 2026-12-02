@@ -90,6 +90,9 @@ public class GlobalExceptionHandler {
         // HandlerMethodValidationException 等）按自身状态码返回，不要压成 500
         if (e instanceof ErrorResponse errorResponse) {
             int status = errorResponse.getStatusCode().value();
+            if (status >= 500) {
+                log.error("框架异常 {} -> {}", status, e.toString(), e);
+            }
             return ResponseEntity.status(status)
                 .body(new ApiError(status, "HTTP_" + status, reason(status)));
         }
