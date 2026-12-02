@@ -649,6 +649,7 @@ import org.junit.jupiter.api.Test;
 class MigrationParityTest {
 
     private static final Path ROOT = Path.of("src/main/resources/db/migration");
+    private static final Pattern MIGRATION_FILE = Pattern.compile("^V\\d+__.+\\.sql$");
     private static final Pattern CREATE = Pattern.compile(
         "CREATE\\s+TABLE\\s+`?(\\w+)`?\\s*\\((.*?)\\)\\s*(ENGINE|;)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern COLUMN = Pattern.compile(
@@ -678,7 +679,7 @@ class MigrationParityTest {
     private Map<String, Set<String>> parse(Path dir) throws IOException {
         Map<String, Set<String>> schema = new LinkedHashMap<>();
         try (Stream<Path> files = Files.list(dir)) {
-            files.filter(p -> p.getFileName().toString().startsWith("V"))
+            files.filter(p -> MIGRATION_FILE.matcher(p.getFileName().toString()).matches())
                 .sorted()
                 .forEach(file -> {
                     try {
