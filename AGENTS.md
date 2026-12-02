@@ -99,3 +99,12 @@ tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
   `2026-12-01-cicd-m1-foundation.md`、`m2-exec-git.md`、`m3-build-core.md`、`m4-image.md`、`m5-deploy.md`、`m6-webhook-ops.md`、`m7-frontend.md`（均在 `docs/superpowers/plans/`）
 - **跨计划接口以 `docs/superpowers/plans/_shared-contract.md` 为准**。要改枚举、`BuildContext`、`Stage` 签名、REST 字段或事件名，先改契约，再改计划与代码；不要在单个计划里单独改。
 - **前端视觉以 `docs/mockups/preview.html` 为准**（四屏已定稿，截图在 `docs/mockups/shots/`）。主题为浅色纸感 + 深色日志面板，唯一强调色是氧化橙 `#C2410C`；不要引入渐变、圆角卡片堆叠或第二强调色。
+
+## 命令
+
+- 全量测试：`cd backend && ./mvnw test`（H2 内存库，不需要 Docker）
+- 单个测试类：`cd backend && ./mvnw test -Dtest=SecretCipherTest`
+- 启动：`CICD_SECRET_KEY=<32字节base64> ./mvnw spring-boot:run`（默认 H2，重启即清空）
+- 生产启动：`SPRING_PROFILES_ACTIVE=prod` + `SPRING_DATASOURCE_*`（MySQL）
+- Demo：`powershell -ExecutionPolicy Bypass -File demo/m1-demo.ps1`
+- Windows 下 `./mvnw` 写作 `mvnw.cmd`
