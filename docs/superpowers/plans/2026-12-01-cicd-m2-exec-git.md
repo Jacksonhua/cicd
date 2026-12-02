@@ -383,6 +383,15 @@ public class CommandExecutionException extends RuntimeException {
 
 注意：`flushLine` 遇到 `\r\n` 会先 flush 一次、再遇到 `\n` 时 line 为空直接返回，因此不会产生空行；Maven 的 `\r` 进度输出会被拆成多行，这是可接受的退化。
 
+**实现修订（M2 Task 1 评审后）：** 上面的示例是初版，落地时已加固为：
+
+- 超时后先快照 `descendants()`，再 `destroy()` → 5 秒 → 对**快照**逐个 `destroyForcibly()` → `destroyForcibly()`；最后用**有界** `waitFor(10s)`，仍存活则 `exitCode=-1` + `timedOut=true`（绝不无界等待）
+- `InterruptedException` 单独捕获并恢复中断位，消息为"命令被中断"，不与启动失败混用
+- `CommandSpec.describe()` 负责脱敏：`--password` 后的值、`http.extraHeader=`/`token`/`password`/`secret` 的 `=` 后内容、URL 里的 userinfo，全部替换为 `***`；异常消息只用 `describe()`
+- 输出捕获用线程安全的 `Capture`（内部同步 + `truncated` 标志），reader 有界 join 也不会读到撕裂字符串
+- `redirectInput(DISCARD)`，避免子进程读 stdin 卡死
+- 测试覆盖：超时后子进程不得产生标记文件、白名单变量不可被覆盖、`\r\n` 不产生空行
+
 - [ ] **Step 5: 运行确认通过**
 
 Run: `cd backend && ./mvnw -q test -Dtest=ProcessCommandRunnerTest`
