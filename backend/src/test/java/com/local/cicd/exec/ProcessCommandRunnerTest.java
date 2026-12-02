@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ProcessCommandRunnerTest {
@@ -126,6 +128,29 @@ class ProcessCommandRunnerTest {
         runner.run(shell(WINDOWS ? "echo a&&echo.&&echo b" : "printf 'a\\n\\nb\\n'"), lines::add);
 
         assertThat(lines).contains("a", "", "b");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void executesCmdScriptWithoutShellWrapping(@TempDir Path tempDir) throws Exception {
+        Path script = tempDir.resolve("hello.cmd");
+        Files.write(script, List.of("@echo hello-from-cmd", "@exit /b 7"));
+
+        CommandResult result = runner.run(
+            CommandSpec.of(tempDir, script.toString()), line -> { });
+
+        assertThat(result.exitCode()).isEqualTo(7);
+        assertThat(result.output()).contains("hello-from-cmd");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void wrapsCmdAndBatWithCmdExeButLeavesExecutablesAlone() {
+        assertThat(ProcessCommandRunner.launchArgv(
+            List.of("C:/tools/mvn.cmd", "-B", "-DskipTests")))
+            .containsExactly("cmd.exe", "/c", "C:/tools/mvn.cmd", "-B", "-DskipTests");
+        assertThat(ProcessCommandRunner.launchArgv(List.of("C:/tools/GIT.EXE", "status")))
+            .containsExactly("C:/tools/GIT.EXE", "status");
     }
 
     @Test

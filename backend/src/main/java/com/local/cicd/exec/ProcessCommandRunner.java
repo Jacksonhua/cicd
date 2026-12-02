@@ -6,7 +6,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -31,7 +33,7 @@ public class ProcessCommandRunner implements CommandRunner {
         Instant start = Instant.now();
         Capture capture = new Capture();
 
-        ProcessBuilder builder = new ProcessBuilder(spec.argv());
+        ProcessBuilder builder = new ProcessBuilder(launchArgv(spec.argv()));
         builder.directory(spec.workDir().toFile());
         builder.redirectErrorStream(true);
         // Redirect.DISCARD 只对输出有效；输入用系统空设备，避免子进程读 stdin 挂住
@@ -149,6 +151,25 @@ public class ProcessCommandRunner implements CommandRunner {
 
     private static File nullDevice() {
         return new File(Platform.isWindows() ? "NUL" : "/dev/null");
+    }
+
+    /**
+     * Windows 上 .cmd/.bat 不是可直接 CreateProcess 的映像；用 cmd.exe /c 前缀执行。
+     * 仍然保持 argv 列表，不拼接 shell 字符串；日志与异常仍描述原始 argv。
+     */
+    static List<String> launchArgv(List<String> argv) {
+        if (!Platform.isWindows() || argv.isEmpty()) {
+            return argv;
+        }
+        String executable = argv.get(0).toLowerCase(Locale.ROOT);
+        if (!executable.endsWith(".cmd") && !executable.endsWith(".bat")) {
+            return argv;
+        }
+        List<String> wrapped = new ArrayList<>(argv.size() + 2);
+        wrapped.add("cmd.exe");
+        wrapped.add("/c");
+        wrapped.addAll(argv);
+        return wrapped;
     }
 
     private static final class Capture {
