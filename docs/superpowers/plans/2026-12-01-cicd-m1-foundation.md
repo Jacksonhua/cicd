@@ -217,10 +217,7 @@ backend/
       <artifactId>h2</artifactId>
       <scope>runtime</scope>
     </dependency>
-    <dependency>
-      <groupId>org.flywaydb</groupId>
-      <artifactId>flyway-database-h2</artifactId>
-    </dependency>
+    <!-- 不需要 flyway-database-h2：H2 支持在 flyway-core 里，Maven Central 没有这个 artifact -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
@@ -374,7 +371,7 @@ public abstract class AbstractIntegrationTest {
 - [ ] **Step 7: 验证骨架能启动**
 
 Run: `cd backend && ./mvnw -q -DskipTests package`
-Expected: `BUILD SUCCESS`，产出 `target/cicd-0.1.0-SNAPSHOT.jar`。此时尚无迁移脚本，启动会因为 Flyway 找不到 `V1` 而失败——预期如此，Task 2 修复。
+Expected: `BUILD SUCCESS`，产出 `target/cicd-0.1.0-SNAPSHOT.jar`。此时尚无迁移脚本，启动时 Flyway 只会警告 `No migrations found` 并正常启动（不会失败）——Task 2 补上脚本。
 
 不安装 Docker，不需要任何外部数据库。
 

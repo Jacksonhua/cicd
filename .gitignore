@@ -1,0 +1,6 @@
+data/
+.superpowers/
+target/
+node_modules/
+web/dist/
+*.log
