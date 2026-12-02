@@ -21,7 +21,7 @@ class CommandResolverTest {
     @Test
     void configuredPathWins() {
         CommandResolver resolver = new CommandResolver(new ToolProperties(
-            "C:/tools/git.exe", "C:/tools/mvn.cmd", "C:/tools/docker.exe"));
+            " C:/tools/git.exe ", "C:/tools/mvn.cmd", "C:/tools/docker.exe"));
 
         assertThat(resolver.git()).isEqualTo("C:/tools/git.exe");
         assertThat(resolver.mvn()).isEqualTo("C:/tools/mvn.cmd");
@@ -34,5 +34,6 @@ class CommandResolverTest {
 
         assertThat(resolver.git()).isEqualTo("git");
         assertThat(resolver.docker()).isEqualTo("docker");
+        assertThat(resolver.mvn()).isEqualTo(WINDOWS ? "mvn.cmd" : "mvn");
     }
 }

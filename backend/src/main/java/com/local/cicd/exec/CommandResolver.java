@@ -16,7 +16,7 @@ public class CommandResolver {
     }
 
     public String mvn() {
-        return pick(tools.mvn(), isWindows() ? "mvn.cmd" : "mvn");
+        return pick(tools.mvn(), Platform.isWindows() ? "mvn.cmd" : "mvn");
     }
 
     public String docker() {
@@ -25,9 +25,5 @@ public class CommandResolver {
 
     private static String pick(String configured, String fallback) {
         return configured == null || configured.isBlank() ? fallback : configured.trim();
-    }
-
-    private static boolean isWindows() {
-        return System.getProperty("os.name").toLowerCase().contains("win");
     }
 }

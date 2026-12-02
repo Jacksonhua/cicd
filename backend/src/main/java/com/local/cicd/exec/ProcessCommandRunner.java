@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -149,8 +148,7 @@ public class ProcessCommandRunner implements CommandRunner {
     }
 
     private static File nullDevice() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        return new File(os.contains("win") ? "NUL" : "/dev/null");
+        return new File(Platform.isWindows() ? "NUL" : "/dev/null");
     }
 
     private static final class Capture {
