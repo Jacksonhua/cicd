@@ -1,5 +1,6 @@
 package com.local.cicd.project;
 
+import com.local.cicd.common.RegistryHost;
 import com.local.cicd.registry.RegistryView;
 import org.springframework.stereotype.Component;
 
@@ -11,7 +12,7 @@ public class ProjectSettingsResolver {
         String modulePath = blankToNull(p.getModulePath());
         String imageRepo = registry == null
             ? imageName
-            : normalizeHost(registry.host()) + "/"
+            : RegistryHost.normalize(registry.host()) + "/"
                 + orDefault(registry.namespace(), p.getSlug()) + "/" + imageName;
 
         return new ResolvedProjectSettings(
@@ -34,23 +35,6 @@ public class ProjectSettingsResolver {
         }
         String module = modulePath == null ? "" : " -pl " + modulePath + " -am";
         return "mvn -B -DskipTests -Dfile.encoding=UTF-8" + module + " clean package";
-    }
-
-    /** registry 允许填 https://host/ 这种形式，拼镜像名前统一剥掉 scheme 和尾斜杠。 */
-    static String normalizeHost(String host) {
-        if (host == null) {
-            return null;
-        }
-        String value = host.trim();
-        if (value.startsWith("https://")) {
-            value = value.substring("https://".length());
-        } else if (value.startsWith("http://")) {
-            value = value.substring("http://".length());
-        }
-        while (value.endsWith("/")) {
-            value = value.substring(0, value.length() - 1);
-        }
-        return value;
     }
 
     private static boolean hasText(String value) {
