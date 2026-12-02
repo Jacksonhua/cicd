@@ -17,7 +17,7 @@ $doneTasks = 0
 foreach ($m in $data.milestones) {
     if ($m.PSObject.Properties.Name -contains "tasks" -and $m.tasks) {
         $totalTasks += $m.tasks.Count
-        $doneTasks += ($m.tasks | Where-Object { $_.status -eq "done" }).Count
+        $doneTasks += @($m.tasks | Where-Object { $_.status -eq "done" }).Count
     } elseif ($m.PSObject.Properties.Name -contains "taskCount") {
         $totalTasks += [int]$m.taskCount
         if ($m.status -eq "done") { $doneTasks += [int]$m.taskCount }
@@ -38,7 +38,7 @@ $md = New-Object System.Text.StringBuilder
 foreach ($m in $data.milestones) {
     if ($m.PSObject.Properties.Name -contains "tasks" -and $m.tasks) {
         $count = $m.tasks.Count
-        $doneInM = ($m.tasks | Where-Object { $_.status -eq "done" }).Count
+        $doneInM = @($m.tasks | Where-Object { $_.status -eq "done" }).Count
     } else {
         $count = if ($m.PSObject.Properties.Name -contains "taskCount") { $m.taskCount } else { 0 }
         $doneInM = if ($m.status -eq "done") { $count } else { 0 }
@@ -79,7 +79,7 @@ $rows = New-Object System.Text.StringBuilder
 foreach ($m in $data.milestones) {
     if ($m.PSObject.Properties.Name -contains "tasks" -and $m.tasks) {
         $count = $m.tasks.Count
-        $doneInM = ($m.tasks | Where-Object { $_.status -eq "done" }).Count
+        $doneInM = @($m.tasks | Where-Object { $_.status -eq "done" }).Count
     } else {
         $count = if ($m.PSObject.Properties.Name -contains "taskCount") { $m.taskCount } else { 0 }
         $doneInM = if ($m.status -eq "done") { $count } else { 0 }
