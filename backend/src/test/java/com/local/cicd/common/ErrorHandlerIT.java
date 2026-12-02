@@ -1,23 +1,29 @@
 package com.local.cicd.common;
 
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.local.cicd.support.AbstractIntegrationTest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @AutoConfigureMockMvc
 @Import(ErrorHandlerIT.BoomController.class)
@@ -44,8 +50,7 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
 
     @Test
     void unsupportedMethodIs405Not500() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .delete("/test/boom"))
+        mvc.perform(delete("/test/boom"))
             .andExpect(status().isMethodNotAllowed())
             .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
@@ -57,10 +62,9 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
                 .content("{\"name\":\"\",\"size\":0}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            // 只钉顺序与分隔符，不绑 Bean Validation 的默认文案（受 locale 影响）
             .andExpect(jsonPath("$.message",
-                containsString("name")))
-            .andExpect(jsonPath("$.message",
-                containsString("size")));
+                matchesPattern("^name [^;]+; size [^;]+$")));
     }
 
     @Test
@@ -82,17 +86,31 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void pathVariableTypeMismatchIs400() throws Exception {
+        mvc.perform(get("/test/ids/abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+    }
+
+    @Test
+    void responseStatusExceptionKeepsItsStatus() throws Exception {
+        mvc.perform(get("/test/teapot"))
+            .andExpect(status().isIAmATeapot())
+            .andExpect(jsonPath("$.code").value("HTTP_418"))
+            .andExpect(jsonPath("$.message").value("short and stout"));
+    }
+
+    @Test
     void unexpectedExceptionDoesNotLeakInternals() throws Exception {
         mvc.perform(get("/test/explode"))
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-            .andExpect(jsonPath("$.message").value("服务器内部错误"))
-            .andExpect(jsonPath("$.message", not(containsString("hunter2"))));
+            .andExpect(jsonPath("$.message").value("服务器内部错误"));
     }
 
     record DemoRequest(
-        @jakarta.validation.constraints.NotBlank String name,
-        @jakarta.validation.constraints.Min(1) int size) {
+        @NotBlank String name,
+        @Min(1) int size) {
     }
 
     @RestController
@@ -109,7 +127,16 @@ class ErrorHandlerIT extends AbstractIntegrationTest {
 
         @PostMapping(value = "/test/validate",
             consumes = MediaType.APPLICATION_JSON_VALUE)
-        void validate(@jakarta.validation.Valid @RequestBody DemoRequest request) {
+        void validate(@Valid @RequestBody DemoRequest request) {
+        }
+
+        @GetMapping("/test/ids/{id}")
+        void byId(@PathVariable Long id) {
+        }
+
+        @GetMapping("/test/teapot")
+        void teapot() {
+            throw new ResponseStatusException(HttpStatus.I_AM_A_TEAPOT, "short and stout");
         }
     }
 }

@@ -1,12 +1,14 @@
 package com.local.cicd.common;
 
 import java.util.stream.Collectors;
+
 import com.local.cicd.config.ConfigRenderException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -77,15 +79,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> handleStatus(ResponseStatusException e) {
         int status = e.getStatusCode().value();
+        String message = e.getReason() != null ? e.getReason() : reason(status);
         return ResponseEntity.status(status)
-            .body(new ApiError(status, "HTTP_" + status, e.getReason() == null
-                ? HttpStatus.valueOf(status).getReasonPhrase() : e.getReason()));
+            .body(new ApiError(status, "HTTP_" + status, message));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception e) {
+        // 框架的 ErrorResponse 家族（含 MissingServletRequestParameterException、
+        // HandlerMethodValidationException 等）按自身状态码返回，不要压成 500
+        if (e instanceof ErrorResponse errorResponse) {
+            int status = errorResponse.getStatusCode().value();
+            return ResponseEntity.status(status)
+                .body(new ApiError(status, "HTTP_" + status, reason(status)));
+        }
         log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(new ApiError(500, "INTERNAL_ERROR", "服务器内部错误"));
+    }
+
+    private static String reason(int status) {
+        HttpStatus resolved = HttpStatus.resolve(status);
+        return resolved == null ? "请求失败" : resolved.getReasonPhrase();
     }
 }
