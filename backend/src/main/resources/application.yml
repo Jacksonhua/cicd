@@ -19,3 +19,7 @@ spring:
 cicd:
   home: ${CICD_HOME:./data}
   secret-key: ${CICD_SECRET_KEY:}
+  tools:
+    git: ${CICD_TOOLS_GIT:}
+    mvn: ${CICD_TOOLS_MVN:}
+    docker: ${CICD_TOOLS_DOCKER:}
