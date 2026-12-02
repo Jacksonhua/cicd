@@ -2913,6 +2913,21 @@ class EnvRendererTest {
     }
 
     @Test
+    void convertsIllegalCharactersToUnderscore() {
+        assertThat(renderer.render(null, List.of(new RenderedVariable("app-name.v2", "x", false))))
+            .isEqualTo("APP_NAME_V2=x\n");
+    }
+
+    @Test
+    void escapesDollarForComposeInterpolation() {
+        String out = renderer.render(null, List.of(
+            new RenderedVariable("db.password", "p@ss$word", true)));
+
+        // compose 对双引号内的 $ 同样做插值，必须输出 $$
+        assertThat(out).isEqualTo("DB_PASSWORD=\"p@ss$$word\"\n");
+    }
+
+    @Test
     void rejectsKeyCollisionAfterConversion() {
         assertThatThrownBy(() -> renderer.render(null, List.of(
             new RenderedVariable("app.name", "a", false),
@@ -2954,6 +2969,15 @@ class PropertiesRendererTest {
             .render(null, List.of(new RenderedVariable("app.win", "C:\\tmp\nnext", false)));
 
         assertThat(out).isEqualTo("app.win=C:\\\\tmp\\nnext\n");
+    }
+
+    @Test
+    void escapesLeadingWhitespace() {
+        String out = new PropertiesRenderer()
+            .render(null, List.of(new RenderedVariable("app.indented", "  two spaces", false)));
+
+        // 首字符空格必须转义，否则 Properties loader 会在 = 之后吞掉它
+        assertThat(out).isEqualTo("app.indented=\\  two spaces\n");
     }
 }
 ```
@@ -3038,6 +3062,13 @@ class CustomTemplateRendererTest {
     void leavesVariablesThatAreNotReferencedUnused() {
         assertThat(renderer.render("ok", List.of(new RenderedVariable("a.b", "1", false))))
             .isEqualTo("ok");
+    }
+
+    @Test
+    void treatsDollarAndBackslashInValueAsLiteral() {
+        assertThat(renderer.render("x={{a.b}}", List.of(
+            new RenderedVariable("a.b", "a$b\\c", false))))
+            .isEqualTo("x=a$b\\c");
     }
 }
 ```
@@ -3145,7 +3176,10 @@ public class EnvRenderer implements ConfigRenderer {
         if (SAFE_VALUE.matcher(value).matches()) {
             return value;
         }
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        // compose 会解析 .env 里的 $ 做二次插值，必须写成 $$；双引号内同样生效
+        return "\"" + value.replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("$", "$$") + "\"";
     }
 }
 ```
@@ -3172,9 +3206,24 @@ public class PropertiesRenderer implements ConfigRenderer {
     }
 
     private static String escape(String raw) {
-        return raw.replace("\\", "\\\\")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r");
+        StringBuilder out = new StringBuilder(raw.length() + 8);
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    // 值首字符若是空白，必须转义，否则 Properties loader 会在分隔符后吞掉它
+                    if (i == 0 && (c == ' ' || c == '#' || c == '!')) {
+                        out.append('\\');
+                    }
+                    out.append(c);
+                }
+            }
+        }
+        return out.toString();
     }
 }
 ```
@@ -3278,7 +3327,7 @@ public class CustomTemplateRenderer implements ConfigRenderer {
 - [ ] **Step 8: 运行确认通过**
 
 Run: `cd backend && ./mvnw -q test -Dtest=EnvRendererTest,PropertiesRendererTest,YamlRendererTest,CustomTemplateRendererTest`
-Expected: PASS（11 个用例）
+Expected: PASS（15 个用例：env 6 + properties 3 + yml 2 + custom 4）
 
 若 YAML 输出末行多一个 `\n` 或少了，按 `yaml.dump` 实际输出调整断言——断言的是行为契约（层级、排序），末尾换行允许差异时可改用 `assertThat(out).isEqualTo(...)` 对比 trim 后的值并在断言前 `strip()`。
 
