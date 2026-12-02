@@ -1,0 +1,22 @@
+server:
+  port: ${CICD_PORT:8080}
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:cicd;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/h2
+  jackson:
+    default-property-inclusion: non_null
+
+cicd:
+  home: ${CICD_HOME:./data}
+  secret-key: ${CICD_SECRET_KEY:}
