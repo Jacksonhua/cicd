@@ -15,6 +15,12 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
     private static final Pattern URL_USERINFO =
         Pattern.compile("([A-Za-z][A-Za-z0-9+.\\-]*://)[^/@\\s]+@");
 
+    private static final Pattern EXTRA_HEADER =
+        Pattern.compile("(?i)(http\\.extraheader=).*");
+
+    private static final Pattern AUTHORIZATION_BASIC =
+        Pattern.compile("(?i)(authorization:\\s*basic\\s+)\\S+");
+
     private static final List<String> SENSITIVE_KEY_FRAGMENTS = List.of(
         "http.extraheader", "token", "password", "secret");
 
@@ -49,6 +55,20 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
     }
 
     /**
+     * 对任意文本做凭据打码：URL userinfo（含 token 的 {@code user:pass@}）、
+     * {@code http.extraHeader=} 的值、{@code Authorization: Basic} 的值。
+     * 子进程输出可能原样回显远端 URL，异常与日志文本必须过这里。
+     */
+    public static String maskText(String text) {
+        if (text == null) {
+            return null;
+        }
+        String masked = EXTRA_HEADER.matcher(text).replaceAll("$1***");
+        masked = AUTHORIZATION_BASIC.matcher(masked).replaceAll("$1***");
+        return URL_USERINFO.matcher(masked).replaceAll("$1***@");
+    }
+
+    /**
      * 用于日志/异常的命令描述，敏感参数会被打码：
      * {@code --password} 的后一个参数、敏感键的 {@code =} 值、URL 中的 userinfo。
      */
@@ -66,12 +86,11 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
                 maskNext = true;
                 continue;
             }
-            String masked = arg;
+            String masked = maskText(arg);
             int equals = masked.indexOf('=');
             if (equals > 0 && isSensitiveKey(masked.substring(0, equals))) {
                 masked = masked.substring(0, equals) + "=***";
             }
-            masked = URL_USERINFO.matcher(masked).replaceAll("$1***@");
             parts.add(masked);
         }
         return String.join(" ", parts);

@@ -1,5 +1,6 @@
 package com.local.cicd.git;
 
+import com.local.cicd.common.ApiException;
 import com.local.cicd.common.CicdProperties;
 import com.local.cicd.common.PathGuard;
 import com.local.cicd.exec.CommandResolver;
@@ -17,18 +18,21 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
  * 凭据与 git 工作区：{@code {CICD_HOME}/repos/{slug}.git} 做镜像缓存，
  * 每次构建在 {@code {CICD_HOME}/workspaces/{slug}/{buildNo}} 重新克隆。
- * 所有命令以 argv 执行，不做 shell 拼接。
+ * 所有命令以 argv 执行，不做 shell 拼接；鉴权参数只附加给真正联网的命令。
  */
 @Service
 public class GitService {
 
     private static final Duration GIT_TIMEOUT = Duration.ofMinutes(10);
     private static final List<String> DEFAULT_BRANCHES = List.of("main", "master");
+    private static final Pattern URL_USERINFO =
+        Pattern.compile("([A-Za-z][A-Za-z0-9+.\\-]*://)[^/@\\s]+@");
 
     private final CommandRunner runner;
     private final CommandResolver resolver;
@@ -45,27 +49,34 @@ public class GitService {
 
     public CloneResult prepareWorkspace(long buildNo, String slug, String repoUrl,
                                         String ref, String modulePath, GitAuth auth) {
-        Path mirror = ensureMirror(slug, repoUrl, auth);
+        // slug 会参与目录删除，先用 PathGuard 钉在 home 内；越界统一表现为 GitException
+        Path projectWorkspaces = inside(home.resolve("workspaces"), slug,
+            "非法的项目标识: " + slug);
+        Path mirrorRoot = inside(home.resolve("repos"), slug + ".git",
+            "非法的项目标识: " + slug);
 
-        Path workspace = PathGuard.resolveInside(
-            home.resolve("workspaces").resolve(slug), String.valueOf(buildNo));
+        Path mirror = ensureMirror(mirrorRoot, slug, repoUrl, auth);
+
+        Path workspace = inside(projectWorkspaces, String.valueOf(buildNo),
+            "非法的构建号: " + buildNo);
         // 工作区是一次性的：同号重跑必须从干净目录开始，不能残留上次构建的产物
         deleteRecursively(workspace);
         createDirectories(workspace);
 
-        exec(git(workspace, auth, "clone", "--shared", "--no-checkout",
+        exec(git(workspace, "clone", "--shared", "--no-checkout",
             mirror.toString(), workspace.toString()), "克隆工作区失败: " + slug);
 
-        exec(git(workspace, auth, "remote", "set-url", "origin", repoUrl),
+        // 落盘的 origin URL 不含 userinfo，避免 token 写进 .git/config
+        exec(git(workspace, "remote", "set-url", "origin", stripUserInfo(repoUrl)),
             "重设 origin 失败: " + slug);
 
-        checkout(workspace, auth, ref);
-        String sha = output(workspace, auth, "rev-parse", "HEAD");
-        String subject = output(workspace, auth, "log", "-1", "--pretty=%s");
+        checkout(workspace, ref);
+        String sha = output(workspace, "rev-parse", "HEAD");
+        String subject = output(workspace, "log", "-1", "--pretty=%s");
 
         Path pom = modulePath == null || modulePath.isBlank()
             ? workspace.resolve("pom.xml")
-            : PathGuard.resolveInside(workspace, modulePath).resolve("pom.xml");
+            : inside(workspace, modulePath, "非法的模块路径: " + modulePath).resolve("pom.xml");
 
         return new CloneResult(workspace, sha, subject, pomVersionReader.read(pom));
     }
@@ -74,16 +85,21 @@ public class GitService {
         return workspace;
     }
 
-    private Path ensureMirror(String slug, String repoUrl, GitAuth auth) {
-        Path mirror = home.resolve("repos").resolve(slug + ".git");
-        if (Files.isDirectory(mirror)) {
-            exec(git(mirror, auth, "fetch", "--prune", "--tags", "origin"),
-                "更新镜像仓库失败: " + slug);
-            return mirror;
+    private Path ensureMirror(Path mirror, String slug, String repoUrl, GitAuth auth) {
+        // 半途失败的镜像目录不可用，只有 HEAD 存在才算可用镜像
+        boolean existed = Files.isRegularFile(mirror.resolve("HEAD"));
+        if (!existed) {
+            createDirectories(mirror.getParent());
+            exec(networkGit(home, auth, "clone", "--mirror", repoUrl, mirror.toString()),
+                "镜像仓库克隆失败: " + slug);
         }
-        createDirectories(mirror.getParent());
-        exec(git(home, auth, "clone", "--mirror", repoUrl, mirror.toString()),
-            "镜像仓库克隆失败: " + slug);
+        // 镜像仓库同样不落 userinfo；repoUrl 变更时也靠这一步同步
+        exec(git(mirror, "remote", "set-url", "origin", stripUserInfo(repoUrl)),
+            "重设镜像 origin 失败: " + slug);
+        if (existed) {
+            exec(networkGit(mirror, auth, "fetch", "--prune", "--tags", "origin"),
+                "更新镜像仓库失败: " + slug);
+        }
         return mirror;
     }
 
@@ -91,7 +107,7 @@ public class GitService {
      * 显式指定 ref 时只认 {@code origin/{ref}} 与 {@code {ref}}（当作提交），
      * 找不到就失败，绝不静默回落到默认分支；ref 为空才按 main → master 回落。
      */
-    private void checkout(Path workspace, GitAuth auth, String ref) {
+    private void checkout(Path workspace, String ref) {
         List<String> candidates = new ArrayList<>();
         if (ref != null && !ref.isBlank()) {
             String trimmed = ref.trim();
@@ -104,7 +120,7 @@ public class GitService {
         GitException last = null;
         for (String candidate : candidates) {
             try {
-                exec(git(workspace, auth, "checkout", "--detach", candidate),
+                exec(git(workspace, "checkout", "--detach", candidate),
                     "checkout 失败: " + candidate);
                 return;
             } catch (GitException e) {
@@ -117,10 +133,19 @@ public class GitService {
         throw new GitException(message + "，尝试过: " + candidates, last);
     }
 
-    private CommandSpec git(Path workDir, GitAuth auth, String... args) {
+    /** 联网命令（clone --mirror、fetch、push）才带鉴权参数。 */
+    private CommandSpec networkGit(Path workDir, GitAuth auth, String... args) {
         List<String> argv = new ArrayList<>();
         argv.add(resolver.git());
         argv.addAll(authArgs(auth));
+        argv.addAll(List.of(args));
+        return new CommandSpec(argv, workDir, Map.of(), GIT_TIMEOUT);
+    }
+
+    /** 本地命令（clone --shared、checkout、rev-parse…），不带鉴权参数。 */
+    private CommandSpec git(Path workDir, String... args) {
+        List<String> argv = new ArrayList<>();
+        argv.add(resolver.git());
         argv.addAll(List.of(args));
         return new CommandSpec(argv, workDir, Map.of(), GIT_TIMEOUT);
     }
@@ -136,20 +161,36 @@ public class GitService {
         return List.of("-c", "http.extraHeader=Authorization: Basic " + token);
     }
 
+    /** 剥掉 URL 里的 userinfo，写进 .git/config 的地址不得带 token。 */
+    static String stripUserInfo(String url) {
+        if (url == null) {
+            return null;
+        }
+        return URL_USERINFO.matcher(url).replaceAll("$1");
+    }
+
     private CommandResult exec(CommandSpec spec, String failureMessage) {
         CommandResult result = runner.run(spec, line -> { });
         if (!result.success()) {
             String detail = result.timedOut() ? "命令超时" : "退出码 " + result.exitCode();
-            // describe() 已对 http.extraHeader 与 URL userinfo 打码，异常里只放脱敏后的命令
+            // describe() 与 maskText 双重脱敏：git 输出可能原样回显带 token 的远端 URL
             throw new GitException(failureMessage + " (" + detail + "): " + spec.describe()
-                + "\n" + result.output());
+                + "\n" + CommandSpec.maskText(result.output()));
         }
         return result;
     }
 
-    private String output(Path workDir, GitAuth auth, String... args) {
-        CommandResult result = exec(git(workDir, auth, args), "git " + args[0] + " 失败: " + workDir);
+    private String output(Path workDir, String... args) {
+        CommandResult result = exec(git(workDir, args), "git " + args[0] + " 失败: " + workDir);
         return result.output().trim();
+    }
+
+    private static Path inside(Path base, String relative, String message) {
+        try {
+            return PathGuard.resolveInside(base, relative);
+        } catch (ApiException e) {
+            throw new GitException(message, e);
+        }
     }
 
     private static void deleteRecursively(Path path) {

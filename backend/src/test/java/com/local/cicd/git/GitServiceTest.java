@@ -5,11 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.local.cicd.common.CicdProperties;
 import com.local.cicd.exec.CommandResolver;
+import com.local.cicd.exec.CommandResult;
+import com.local.cicd.exec.CommandRunner;
 import com.local.cicd.exec.ProcessCommandRunner;
 import com.local.cicd.exec.ToolProperties;
+import com.local.cicd.registry.CredentialType;
 import com.local.cicd.support.GitFixture;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class GitServiceTest {
@@ -99,5 +103,61 @@ class GitServiceTest {
 
             assertThat(first.workspace().resolve("stale.txt")).doesNotExist();
         }
+    }
+
+    @Test
+    void checksOutExplicitCommitSha() throws Exception {
+        try (GitFixture fixture = GitFixture.create("2.0.0")) {
+            Path home = Files.createTempDirectory("cicd-home-");
+            String sha = fixture.headSha();
+
+            CloneResult result = service(home).prepareWorkspace(
+                1L, "demo", fixture.remote.toString(), sha, null, GitAuth.none());
+
+            assertThat(result.commitSha()).isEqualTo(sha);
+            assertThat(result.pomVersion()).isEqualTo("2.0.0");
+        }
+    }
+
+    @Test
+    void sshCredentialsProduceNoAuthArgs() {
+        assertThat(GitService.authArgs(
+            new GitAuth(CredentialType.SSH_KEY, "git", "-----BEGIN KEY-----"))).isEmpty();
+        assertThat(GitService.authArgs(null)).isEmpty();
+        assertThat(GitService.authArgs(GitAuth.none())).isEmpty();
+    }
+
+    @Test
+    void stripsUserInfoFromRemoteUrl() {
+        assertThat(GitService.stripUserInfo("https://u:p@host/x.git"))
+            .isEqualTo("https://host/x.git");
+        assertThat(GitService.stripUserInfo("https://host/x.git"))
+            .isEqualTo("https://host/x.git");
+    }
+
+    @Test
+    void failureOutputNeverLeaksCredentials() throws Exception {
+        Path home = Files.createTempDirectory("cicd-home-");
+        String secret = "supersecret";
+        String url = "https://u:" + secret + "@127.0.0.1:1/x.git";
+        CommandRunner failing = (spec, sink) -> new CommandResult(128, false, Duration.ZERO,
+            "fatal: unable to access '" + url + "': Could not resolve host");
+        GitService git = new GitService(failing,
+            new CommandResolver(new ToolProperties(null, null, null)),
+            new PomVersionReader(), new CicdProperties(home.toString(), KEY));
+
+        assertThatThrownBy(() -> git.prepareWorkspace(1L, "demo", url, null, null, GitAuth.none()))
+            .isInstanceOf(GitException.class)
+            .hasMessageNotContaining(secret)
+            .hasMessageContaining("https://***@127.0.0.1:1/x.git");
+    }
+
+    @Test
+    void rejectsSlugEscapingHome() throws Exception {
+        Path home = Files.createTempDirectory("cicd-home-");
+
+        assertThatThrownBy(() -> service(home).prepareWorkspace(
+            1L, "..", "https://example.invalid/x.git", null, null, GitAuth.none()))
+            .isInstanceOf(GitException.class);
     }
 }

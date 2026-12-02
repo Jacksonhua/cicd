@@ -55,6 +55,24 @@ class CommandSpecTest {
     }
 
     @Test
+    void maskTextMasksUrlUserInfo() {
+        String masked = CommandSpec.maskText("fatal: unable to access 'https://u:p@host/x.git'");
+
+        assertThat(masked).isEqualTo("fatal: unable to access 'https://***@host/x.git'");
+        assertThat(masked).doesNotContain("u:p");
+    }
+
+    @Test
+    void maskTextMasksAuthorizationHeader() {
+        String masked = CommandSpec.maskText(
+            "git -c http.extraHeader=Authorization: Basic abc clone x");
+        String standalone = CommandSpec.maskText("Authorization: Basic abc");
+
+        assertThat(masked).contains("http.extraHeader=***").doesNotContain("abc");
+        assertThat(standalone).isEqualTo("Authorization: Basic ***");
+    }
+
+    @Test
     void rejectsNullWorkDir() {
         assertThatThrownBy(() -> new CommandSpec(java.util.List.of("echo"), null, Map.of(),
                 Duration.ofSeconds(1)))
