@@ -97,3 +97,4 @@ tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
 - 实施计划按里程碑拆分，必须按 M1→M7 顺序执行，每份独立可交付：
   `2026-12-01-cicd-m1-foundation.md`、`m2-exec-git.md`、`m3-build-core.md`、`m4-image.md`、`m5-deploy.md`、`m6-webhook-ops.md`、`m7-frontend.md`（均在 `docs/superpowers/plans/`）
 - **跨计划接口以 `docs/superpowers/plans/_shared-contract.md` 为准**。要改枚举、`BuildContext`、`Stage` 签名、REST 字段或事件名，先改契约，再改计划与代码；不要在单个计划里单独改。
+- **前端视觉以 `docs/mockups/preview.html` 为准**（四屏已定稿，截图在 `docs/mockups/shots/`）。主题为浅色纸感 + 深色日志面板，唯一强调色是氧化橙 `#C2410C`；不要引入渐变、圆角卡片堆叠或第二强调色。
