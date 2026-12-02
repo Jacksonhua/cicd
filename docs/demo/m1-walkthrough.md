@@ -138,3 +138,31 @@ CHECK 通过：application-prod.yml 中为 password: '********'
 - PowerShell 5.1 向 `curl.exe` 直接传含双引号的 JSON 会被吞掉，脚本统一先把 body 写入临时文件，再用 `--data-binary "@file"` 提交。
 - demo 使用 H2 内存库，进程退出即清空；重复运行每次都是干净数据（脚本未做清理，是因为内存库本身不落盘）。
 - 脚本文件保存为 UTF-8 with BOM，确保 PowerShell 5.1 正确解析中文项目名。
+
+## 生产库实跑（MySQL 8.0.37）
+
+2026-12-02 补充：用真实 MySQL 重跑了同一套流程，验证 H2 之外的生产路径。
+
+- 连接：`jdbc:mysql://localhost:3306/cicd`，用户 `cicd`
+- 方式：`SPRING_PROFILES_ACTIVE=prod` + `SPRING_DATASOURCE_*` 环境变量，`demo/m1-demo.ps1` 原样执行（脚本继承环境变量）
+
+结果：
+
+```text
+Flyway  : Successfully applied 1 migration to schema `cicd`, now at version v1
+Hibernate validate: 通过（应用正常启动，无类型不匹配）
+API     : GET /api/projects -> 200
+Demo    : EXIT=0，slug=商店-api，预览断言全部通过
+```
+
+落库核对：
+
+```text
+project           id=1  slug=商店-api  image_name=shop-api
+project_variable  3 条，value_enc 全部以 v1: 开头
+config_output     app-env(ENV/DEPLOY/.env)、app-yml(YML/DEPLOY/config/application-prod.yml)
+flyway_history    version=1  success=1
+tag_sequence      seq_day 列类型为 varchar(6)
+```
+
+这一步确认了三件 H2 测试覆盖不到的事：MySQL 版 DDL 语法与索引可用、实体与 DDL 在 `ddl-auto=validate` 下对齐、预览链路在真库上输出一致。
