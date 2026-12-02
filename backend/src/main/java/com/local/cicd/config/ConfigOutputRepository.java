@@ -12,4 +12,8 @@ public interface ConfigOutputRepository extends JpaRepository<ConfigOutput, Long
         Long projectId, ConfigAnchor anchor);
 
     Optional<ConfigOutput> findByIdAndProjectId(Long id, Long projectId);
+
+    boolean existsByProjectIdAndName(Long projectId, String name);
+
+    boolean existsByProjectIdAndNameAndIdNot(Long projectId, String name, Long id);
 }

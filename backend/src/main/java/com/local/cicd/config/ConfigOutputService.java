@@ -35,6 +35,10 @@ public class ConfigOutputService {
     @Transactional
     public ConfigOutput create(long projectId, ConfigOutputRequest request) {
         projectService.get(projectId);
+        if (repository.existsByProjectIdAndName(projectId, request.name())) {
+            throw ApiException.conflict("CONFIG_OUTPUT_NAME_TAKEN",
+                "配置输出名称已存在: " + request.name());
+        }
         ConfigOutput output = new ConfigOutput();
         output.setProjectId(projectId);
         apply(output, request);
@@ -47,6 +51,10 @@ public class ConfigOutputService {
         ConfigOutput output = repository.findByIdAndProjectId(id, projectId)
             .orElseThrow(() -> ApiException.notFound("CONFIG_OUTPUT_NOT_FOUND",
                 "配置输出不存在: " + id));
+        if (repository.existsByProjectIdAndNameAndIdNot(projectId, request.name(), id)) {
+            throw ApiException.conflict("CONFIG_OUTPUT_NAME_TAKEN",
+                "配置输出名称已存在: " + request.name());
+        }
         apply(output, request);
         return repository.save(output);
     }
