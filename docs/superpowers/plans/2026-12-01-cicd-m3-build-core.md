@@ -1411,7 +1411,7 @@ import java.nio.file.Path;
 
 public final class TestProperties {
 
-    public static final String SECRET_KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    public static final String SECRET_KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     private TestProperties() {
     }
@@ -1513,7 +1513,7 @@ spring:
       ddl-auto: validate
 cicd:
   home: ${java.io.tmpdir}/cicd-test
-  secret-key: dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=
+  secret-key: Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=
   tag-timezone: Asia/Shanghai
   max-concurrent-builds: 2
   log-retention-days: 30

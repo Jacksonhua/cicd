@@ -1173,7 +1173,7 @@ import org.junit.jupiter.api.Test;
 
 class GitServiceTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     private GitService service(Path home) {
         return new GitService(
@@ -1544,7 +1544,7 @@ import org.junit.jupiter.api.Test;
 
 class GitTagTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     private GitService service(Path home) {
         return new GitService(new ProcessCommandRunner(),
@@ -1734,7 +1734,7 @@ class ReleaseTagWorkflowIT extends AbstractIntegrationTest {
                     new PomVersionReader(),
                     new com.local.cicd.common.CicdProperties(
                         java.nio.file.Files.createTempDirectory("wf-home-").toString(),
-                        "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=")),
+                        "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=")),
                 tagSequenceStore, registryRepository);
 
             long id = projectService.create(new ProjectRequest(

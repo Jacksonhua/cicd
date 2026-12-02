@@ -161,7 +161,7 @@ import org.junit.jupiter.api.Test;
 
 class WebhookTokensTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     private final WebhookTokens tokens =
         new WebhookTokens(new SecretCipher(new CicdProperties("/tmp", KEY)));
@@ -584,7 +584,7 @@ import org.junit.jupiter.api.Test;
 
 class WebhookServiceTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
     private static final String SHA = "9f1c2b3d4e5f60718293a4b5c6d7e8f901234567";
 
     private ProjectRepository projects;
@@ -1875,7 +1875,7 @@ import org.junit.jupiter.api.Test;
 
 class GitTagRepushTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     private GitService service(Path home) {
         return new GitService(new ProcessCommandRunner(),
@@ -2375,7 +2375,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class RetentionServiceTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     @TempDir
     Path home;

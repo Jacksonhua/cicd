@@ -1532,7 +1532,7 @@ import java.nio.file.Path;
 
 public final class TestCicdProperties {
 
-    public static final String TEST_KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    public static final String TEST_KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
 
     private TestCicdProperties() {
     }

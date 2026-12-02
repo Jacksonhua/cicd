@@ -347,7 +347,7 @@ spring:
     locations: classpath:db/migration/h2
 cicd:
   home: ${java.io.tmpdir}/cicd-test
-  secret-key: dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=
+  secret-key: Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=
 ```
 
 （上面是 base64 编码的 32 字节测试密钥，仅供测试使用。）
@@ -755,7 +755,7 @@ import org.junit.jupiter.api.Test;
 
 class SecretCipherTest {
 
-    private static final String KEY = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2ISE=";
+    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
     private final SecretCipher cipher = new SecretCipher(new CicdProperties("/tmp", KEY));
 
     @Test
@@ -790,6 +790,12 @@ class SecretCipherTest {
     @Test
     void rejectsKeyThatIsNot32Bytes() {
         assertThatThrownBy(() -> new SecretCipher(new CicdProperties("/tmp", "c2hvcnQ=")))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("CICD_SECRET_KEY");
+
+        // 超长也必须拒绝：静默归一（如 SHA-256）会让误填的长口令混过去
+        assertThatThrownBy(() -> new SecretCipher(new CicdProperties("/tmp",
+            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OQ==")))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("CICD_SECRET_KEY");
     }
