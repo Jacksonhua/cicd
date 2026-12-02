@@ -179,6 +179,7 @@ resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 | `MALFORMED_JSON` | 400 | 请求体无法解析 |
 | `INVALID_PARAMETER` | 400 | 参数类型不符（如路径里的 id 不是数字） |
 | `PROJECT_REFERENCE_INVALID` | 400 | 项目的 `gitCredentialId` / `registryId` 指向不存在的记录 |
+| `CONFIG_OUTPUT_NAME_TAKEN` | 409 | 同一项目下已有同名配置输出 |
 | `SECRET_PLACEHOLDER_REJECTED` | 400 | 敏感变量的 value 传了脱敏占位符 `********`，拒绝写入以免覆盖真密钥 |
 | `NOT_FOUND` | 404 | 未知路径（框架兜底） |
 | `METHOD_NOT_ALLOWED` | 405 | 方法不支持 |
