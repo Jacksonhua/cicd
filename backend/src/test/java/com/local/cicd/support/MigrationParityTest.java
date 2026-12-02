@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class MigrationParityTest {
 
+    // 路径相对 backend/ 工作目录：从别处运行会直接抛 NoSuchFileException，这是有意的响亮失败
     private static final Path ROOT = Path.of("src/main/resources/db/migration");
     private static final Pattern CREATE = Pattern.compile(
         "CREATE\\s+TABLE\\s+`?(\\w+)`?\\s*\\((.*?)\\)\\s*(ENGINE|;)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -30,11 +31,18 @@ class MigrationParityTest {
         Map<String, Set<String>> mysql = parse(ROOT.resolve("mysql"));
         Map<String, Set<String>> h2 = parse(ROOT.resolve("h2"));
 
-        assertThat(mysql.keySet()).isEqualTo(h2.keySet());
-        mysql.forEach((table, columns) ->
+        // 守卫必须先在"看得见"的前提下才可信：解析不到 = 直接失败，而不是空集合互相相等
+        assertThat(mysql.keySet()).containsExactlyInAnyOrder(
+            "git_credential", "registry", "project", "project_variable",
+            "config_output", "tag_sequence");
+        assertThat(h2.keySet()).isEqualTo(mysql.keySet());
+
+        mysql.forEach((table, columns) -> {
+            assertThat(columns).as("表 %s 解析出的列不能为空", table).isNotEmpty();
             assertThat(h2.get(table))
                 .as("表 %s 的列必须与 MySQL 版一致", table)
-                .isEqualTo(columns));
+                .isEqualTo(columns);
+        });
     }
 
     private Map<String, Set<String>> parse(Path dir) throws IOException {

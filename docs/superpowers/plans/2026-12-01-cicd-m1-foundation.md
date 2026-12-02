@@ -661,11 +661,18 @@ class MigrationParityTest {
         Map<String, Set<String>> mysql = parse(ROOT.resolve("mysql"));
         Map<String, Set<String>> h2 = parse(ROOT.resolve("h2"));
 
-        assertThat(mysql.keySet()).isEqualTo(h2.keySet());
-        mysql.forEach((table, columns) ->
+        // 守卫必须先在"看得见"的前提下才可信：解析不到 = 直接失败，而不是空集合互相相等
+        assertThat(mysql.keySet()).containsExactlyInAnyOrder(
+            "git_credential", "registry", "project", "project_variable",
+            "config_output", "tag_sequence");
+        assertThat(h2.keySet()).isEqualTo(mysql.keySet());
+
+        mysql.forEach((table, columns) -> {
+            assertThat(columns).as("表 %s 解析出的列不能为空", table).isNotEmpty();
             assertThat(h2.get(table))
                 .as("表 %s 的列必须与 MySQL 版一致", table)
-                .isEqualTo(columns));
+                .isEqualTo(columns);
+        });
     }
 
     private Map<String, Set<String>> parse(Path dir) throws IOException {
@@ -704,6 +711,8 @@ class MigrationParityTest {
 
 Run: `cd backend && ./mvnw -q test -Dtest=SchemaSmokeIT,MigrationParityTest`
 Expected: PASS
+
+还要做一次**反向验证**，证明守卫不是摆设：临时把 H2 DDL 里任意一列删掉，重跑，必须 FAIL；恢复后必须 PASS。没有这一步，就等于没写守卫——解析器失配时两边都是空集合，也会"通过"。
 
 - [ ] **Step 6: Commit**
 
