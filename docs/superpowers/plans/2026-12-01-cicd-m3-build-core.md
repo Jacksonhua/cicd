@@ -129,129 +129,30 @@ backend/src/test/resources/
 
 ---
 
-### Task 1: 测试数据隔离（H2）
+### Task 1: 确认测试基座已隔离（M1 已完成，本任务只验证）
 
 **Files:**
-- Modify: `backend/src/test/java/com/local/cicd/support/AbstractIntegrationTest.java`
-- Test: `backend/src/test/java/com/local/cicd/support/DatabaseResetIT.java`
+- 无新增文件；若发现缺失才补。
 
 **Interfaces:**
-- Consumes: M1 的 H2 测试配置（`application-test.yml`：`ddl-auto=none` + Flyway `db/migration/h2`）
-- Produces: `AbstractIntegrationTest` 在每个测试方法执行前清空全部业务表，测试之间互不影响
+- Consumes: M1 的 `AbstractIntegrationTest`（`@SpringBootTest` + H2 + `@BeforeEach` 清库）与 `DatabaseResetIT`
+- Produces: 后续所有 IT 依赖的"每个用例前数据为空"保证
 
-本任务取代原「双数据库 + Testcontainers」方案：**开发与测试统一用 H2 内存库，不安装 Docker；生产用 MySQL，DDL 由 `db/migration/mysql` 提供。**
+**背景：** 原计划把清库放在 M3，但 M1 Task 6 收尾时已经落地（否则变量/配置输出测试的 `$.length()` 断言无法稳定）。本任务不再实现，只做验证。
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: 确认基类已清库**
 
-`DatabaseResetIT.java`（用顺序保证「第一例写入、第二例必须看不到」）：
+打开 `backend/src/test/java/com/local/cicd/support/AbstractIntegrationTest.java`，确认存在 `@BeforeEach resetDatabase()`，且内部用 `information_schema.tables` 找到所有非 `flyway_schema_history` 表并 `TRUNCATE`，前后包 `SET REFERENTIAL_INTEGRITY FALSE/TRUE`。缺失则按 M1 计划的实现补上。
 
-```java
-package com.local.cicd.support;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.time.LocalDateTime;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class DatabaseResetIT extends AbstractIntegrationTest {
-
-    @Autowired
-    JdbcTemplate jdbc;
-
-    @Test
-    @Order(1)
-    void writesARow() {
-        jdbc.update("insert into git_credential (name, type, secret_enc, created_at) "
-                + "values ('reset-check', 'SSH_KEY', 'v1:x', ?)",
-            LocalDateTime.now());
-
-        assertThat(count()).isEqualTo(1);
-    }
-
-    @Test
-    @Order(2)
-    void doesNotSeePreviousTestData() {
-        assertThat(count()).isZero();
-    }
-
-    private int count() {
-        Integer n = jdbc.queryForObject(
-            "select count(*) from git_credential where name = 'reset-check'", Integer.class);
-        return n == null ? 0 : n;
-    }
-}
-```
-
-- [ ] **Step 2: 运行确认失败**
+- [ ] **Step 2: 验证隔离真的生效**
 
 Run: `cd backend && ./mvnw -q test -Dtest=DatabaseResetIT`
-Expected: `doesNotSeePreviousTestData` FAIL（断言为 1 而不是 0）
+Expected: PASS（两个有序用例：先写入、后必须为空）
 
-- [ ] **Step 3: 在基类里加清库**
-
-`AbstractIntegrationTest.java` 整体替换为：
-
-```java
-package com.local.cicd.support;
-
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-public abstract class AbstractIntegrationTest {
-
-    @Autowired
-    private JdbcTemplate jdbc;
-
-    @BeforeEach
-    void resetDatabase() {
-        List<String> tables = jdbc.queryForList(
-            "select table_name from information_schema.tables "
-                + "where table_schema = 'public' and table_name <> 'flyway_schema_history'",
-            String.class);
-        jdbc.execute("SET REFERENTIAL_INTEGRITY FALSE");
-        try {
-            for (String table : tables) {
-                jdbc.execute("TRUNCATE TABLE " + table);
-            }
-        } finally {
-            jdbc.execute("SET REFERENTIAL_INTEGRITY TRUE");
-        }
-    }
-}
-```
-
-`SET REFERENTIAL_INTEGRITY` 是 H2 专有语法，只在测试基类里出现，不要复制到生产代码。
-
-- [ ] **Step 4: 运行确认通过**
-
-Run: `cd backend && ./mvnw -q test -Dtest=DatabaseResetIT`
-Expected: PASS（2 个用例）
-
-再跑一次 M1 的全量测试确认清库没有破坏既有断言：
+- [ ] **Step 3: 全量回归**
 
 Run: `cd backend && ./mvnw -q test`
 Expected: 全部 PASS
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add backend/src/test/java/com/local/cicd/support
-git commit -m "test: 每个用例前清空 H2，隔离测试数据"
-```
 
 ---
 ### Task 2: V2 迁移（运行类四张表）

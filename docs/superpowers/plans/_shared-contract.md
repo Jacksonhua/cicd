@@ -178,6 +178,7 @@ resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 | `VALIDATION_FAILED` | 400 | Bean Validation 失败；`message` 为 `字段 原因` 按字段名排序后用 `"; "` 连接 |
 | `MALFORMED_JSON` | 400 | 请求体无法解析 |
 | `INVALID_PARAMETER` | 400 | 参数类型不符（如路径里的 id 不是数字） |
+| `PROJECT_REFERENCE_INVALID` | 400 | 项目的 `gitCredentialId` / `registryId` 指向不存在的记录 |
 | `NOT_FOUND` | 404 | 未知路径（框架兜底） |
 | `METHOD_NOT_ALLOWED` | 405 | 方法不支持 |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Content-Type 不支持 |
@@ -208,6 +209,7 @@ cicd:
 M3 负责把 `tag-timezone` 接入 `CicdProperties`（M1/M2 的构造是 `CicdProperties(String home, String secretKey)`，M3 改为 `CicdProperties(String home, String secretKey, String tagTimezone, Integer maxConcurrentBuilds, Integer logRetentionDays, Integer workspaceRetention, String serverBaseUrl, ToolProperties tools)` 并同步修正 M1/M2 里 `new CicdProperties(...)` 的调用与测试）。
 ## 9. 已知跨阶段约束
 
+- **slug 是不可变身份键**：创建时由项目名生成并去重（`-2`、`-3`…），此后 `PUT /api/projects/{id}` 即使改 `name` 也不改 slug。`deploy/{slug}`、`repos/{slug}`、镜像路径都以 slug 为准，改名不得搬目录。前端把 slug 当只读字段展示，不要放进可编辑表单。
 - **slug 长度按 code point 计（上限 64）**，不是 UTF-16 单元。`Slug.from`/`withSuffix` 保证 `codePointCount(0, length) <= 64`；对含增补平面字符的字符串，Java `.length()` 可能为 128。下游不要用 `.length() <= 64` 或其他字节限制去二次校验。
 - **Docker 镜像名必须是 ASCII**（`[a-z0-9][a-z0-9._/-]*`）。项目 slug 允许中文（`订单服务`），所以当 `imageName` 为空、仓库也没有命名空间时，M4 不能直接拿 slug 当镜像名。规则：镜像名优先用 `imageName`；为空且 slug 含非 ASCII 时，M4 必须直接失败并提示"请为该项目的镜像名填写 ASCII 名称"，不要静默替换成拼音或哈希。M1 的解析预览应把这条作为可见告警。
 - **路径校验不解析 symlink**：`PathGuard` 只做字面越界判断。部署目录默认由本平台独占写入；如果将来允许他人写入 `deploy/`，必须补 `toRealPath` 校验。

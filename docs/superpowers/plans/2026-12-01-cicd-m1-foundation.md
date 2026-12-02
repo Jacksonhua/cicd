@@ -357,18 +357,43 @@ cicd:
 ```java
 package com.local.cicd.support;
 
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void resetDatabase() {
+        List<String> tables = jdbc.queryForList(
+            "select table_name from information_schema.tables "
+                + "where table_schema = 'public' and table_name <> 'flyway_schema_history'",
+            String.class);
+        jdbc.execute("SET REFERENTIAL_INTEGRITY FALSE");
+        try {
+            for (String table : tables) {
+                jdbc.execute("TRUNCATE TABLE " + table);
+            }
+        } finally {
+            jdbc.execute("SET REFERENTIAL_INTEGRITY TRUE");
+        }
+    }
 }
 ```
 
-不需要 Docker、不需要容器：H2 内存库随 Spring 上下文启动，`@SpringBootTest` 之间复用同一上下文时数据会累积。跨测试类的数据隔离由各测试自己负责（每个用例使用独立的 project 名/slug），**不要**加 `@DirtiesContext`（会让 58 个任务的全量测试慢到不可用）。
+`SET REFERENTIAL_INTEGRITY` 是 H2 专有语法，只出现在测试基类里，不要复制到生产代码。
+
+每个用例前清空全部业务表，测试之间互不影响；**不要**改用 `@DirtiesContext`（会让全量测试慢到不可用）。
 
 - [ ] **Step 7: 验证骨架能启动**
 
