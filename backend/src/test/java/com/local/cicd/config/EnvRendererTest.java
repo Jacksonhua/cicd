@@ -57,6 +57,24 @@ class EnvRendererTest {
     }
 
     @Test
+    void escapesNewlinesSoMultiLineValueStaysOneLine() {
+        String out = renderer.render(null, List.of(
+            new RenderedVariable("tls.cert", "line1\nline2", true)));
+
+        // .env 是逐行解析的，换行必须变成字面量 \n，否则第二行会被当成新的 KEY=VALUE
+        assertThat(out).isEqualTo("TLS_CERT=\"line1\\nline2\"\n");
+        assertThat(out).doesNotContain("line1\nline2");
+    }
+
+    @Test
+    void normalizesCrLfAndCrToLiteralNewline() {
+        String out = renderer.render(null, List.of(
+            new RenderedVariable("json.doc", "a\r\nb\rc", false)));
+
+        assertThat(out).isEqualTo("JSON_DOC=\"a\\nb\\rc\"\n");
+    }
+
+    @Test
     void rejectsKeyCollisionAfterConversion() {
         assertThatThrownBy(() -> renderer.render(null, List.of(
             new RenderedVariable("app.name", "a", false),

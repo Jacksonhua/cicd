@@ -131,6 +131,33 @@ class VariableControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void rejectsMaskedPlaceholderForNonSecretValue() throws Exception {
+        long id = createProject("Var Plain Placeholder");
+
+        mvc.perform(post("/api/projects/" + id + "/variables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"key":"app.name","value":"********","isSecret":false}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("SECRET_PLACEHOLDER_REJECTED"));
+    }
+
+    @Test
+    void rejectsBlankSecretValue() throws Exception {
+        long id = createProject("Var Blank Secret");
+
+        mvc.perform(post("/api/projects/" + id + "/variables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"key":"db.password","value":"","isSecret":true}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("SECRET_PLACEHOLDER_REJECTED"))
+            .andExpect(jsonPath("$.message").value("敏感值不能为空"));
+    }
+
+    @Test
     void rejectsInvalidKey() throws Exception {
         long id = createProject("Var BadKey");
 

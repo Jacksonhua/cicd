@@ -46,9 +46,15 @@ public class VariableService {
             throw ApiException.badRequest("INVALID_VARIABLE_KEY",
                 "变量 key 只能是小写点号命名，例如 spring.datasource.password");
         }
-        if (Boolean.TRUE.equals(request.isSecret()) && Masker.MASK.equals(request.value())) {
+        // 占位符无条件拒绝：非敏感变量传回 ******** 会覆盖真实值，必须挡在任何分支之前
+        if (Masker.MASK.equals(request.value())) {
             throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED",
-                "敏感值不能传脱敏占位符，请重新输入");
+                "变量值不能是脱敏占位符，请重新输入");
+        }
+        if (Boolean.TRUE.equals(request.isSecret())
+                && (request.value() == null || request.value().isBlank())) {
+            throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED",
+                "敏感值不能为空");
         }
         ProjectVariable variable = repository.findByProjectIdAndKey(projectId, request.key())
             .orElseGet(() -> {

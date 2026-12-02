@@ -82,7 +82,7 @@ CREATE TABLE config_output (
 CREATE TABLE tag_sequence (
     project_id  BIGINT       NOT NULL,
     pom_version VARCHAR(100) NOT NULL,
-    seq_day     CHAR(6)      NOT NULL,
+    seq_day     VARCHAR(6)   NOT NULL,
     last_seq    INT          NOT NULL,
     PRIMARY KEY (project_id, pom_version, seq_day),
     CONSTRAINT fk_tag_sequence_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE

@@ -38,8 +38,12 @@ public class EnvRenderer implements ConfigRenderer {
             return value;
         }
         // compose 会解析 .env 里的 $ 做二次插值，必须写成 $$；双引号内同样生效
+        // 换行必须转成字面量 \\n，否则多行值（证书/私钥/多行 JSON）的第二行会被当成新的 KEY=VALUE
         return "\"" + value.replace("\\", "\\\\")
             .replace("\"", "\\\"")
-            .replace("$", "$$") + "\"";
+            .replace("$", "$$")
+            .replace("\r\n", "\\n")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r") + "\"";
     }
 }
