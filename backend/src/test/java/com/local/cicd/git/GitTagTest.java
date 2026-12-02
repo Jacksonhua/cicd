@@ -52,6 +52,8 @@ class GitTagTest {
             // tagger 身份必须来自 argv，而不是主机上的 ~/.gitconfig
             assertThat(git(clone.workspace(), "for-each-ref",
                 "--format=%(taggername)", "refs/tags/" + TAG).trim()).isEqualTo("cicd");
+            assertThat(git(clone.workspace(), "for-each-ref",
+                "--format=%(taggeremail)", "refs/tags/" + TAG).trim()).contains("cicd@local");
 
             assertThat(git.pushTag(clone.workspace(), TAG, GitAuth.none()))
                 .isEqualTo(PushStatus.PUSHED);

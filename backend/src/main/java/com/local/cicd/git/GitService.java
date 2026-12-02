@@ -106,7 +106,8 @@ public class GitService {
 
     /**
      * 推送 tag 并带回失败原因，供 M3 在 WARNING 里展示。
-     * 成功时 message 为 null；失败时取脱敏输出的最后 20 行，截断到 2000 字符。
+     * 成功时 message 为 null；超时至少给出「命令超时」；其余失败取脱敏输出的最后 20 行，
+     * 截断到 2000 字符，避免 M3 拼出以冒号结尾的空警告。
      */
     public TagOutcome pushTagWithDetails(Path workspace, String tag, GitAuth auth) {
         CommandResult result = runner.run(networkGit(workspace, auth,
@@ -114,7 +115,13 @@ public class GitService {
         if (result.success()) {
             return new TagOutcome(tag, PushStatus.PUSHED, null);
         }
-        return new TagOutcome(tag, PushStatus.FAILED, tail(result.output(), 20, 2000));
+        String detail = tail(result.output(), 20, 2000);
+        String message = detail;
+        if (result.timedOut()) {
+            message = detail.isBlank() ? "命令超时"
+                : "命令超时" + System.lineSeparator() + detail;
+        }
+        return new TagOutcome(tag, PushStatus.FAILED, message);
     }
 
     /** 列出工作区本地 tag，按字典序排序。 */
