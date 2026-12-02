@@ -96,6 +96,41 @@ class VariableControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void upsertResponseDoesNotLeakSecret() throws Exception {
+        long id = createProject("Var Echo");
+
+        mvc.perform(post("/api/projects/" + id + "/variables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"key":"db.password","value":"super-secret","isSecret":true}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .content().string(org.hamcrest.Matchers.not(
+                    org.hamcrest.Matchers.containsString("super-secret"))));
+    }
+
+    @Test
+    void returns404ForMissingProject() throws Exception {
+        mvc.perform(get("/api/projects/999/variables"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("PROJECT_NOT_FOUND"));
+    }
+
+    @Test
+    void rejectsMaskedPlaceholderAsSecretValue() throws Exception {
+        long id = createProject("Var Placeholder");
+
+        mvc.perform(post("/api/projects/" + id + "/variables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"key":"db.password","value":"********","isSecret":true}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("SECRET_PLACEHOLDER_REJECTED"));
+    }
+
+    @Test
     void rejectsInvalidKey() throws Exception {
         long id = createProject("Var BadKey");
 

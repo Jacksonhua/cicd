@@ -11,7 +11,7 @@ public record VariableResponse(String key, String value, boolean isSecret,
             v.getKey(),
             secret ? null : plainValue,
             secret,
-            plainValue != null,
+            v.getValueEnc() != null && !v.getValueEnc().isBlank(),
             v.getRemark());
     }
 }

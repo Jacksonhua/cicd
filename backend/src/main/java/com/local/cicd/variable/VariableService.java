@@ -1,6 +1,7 @@
 package com.local.cicd.variable;
 
 import com.local.cicd.common.ApiException;
+import com.local.cicd.common.Masker;
 import com.local.cicd.common.SecretCipher;
 import com.local.cicd.project.ProjectService;
 import com.local.cicd.variable.dto.VariableRequest;
@@ -32,7 +33,9 @@ public class VariableService {
     public List<VariableResponse> list(long projectId) {
         projectService.get(projectId);
         return repository.findByProjectIdOrderByKeyAsc(projectId).stream()
-            .map(v -> VariableResponse.of(v, cipher.decrypt(v.getValueEnc())))
+            // 敏感值不需要解密：hasValue 只看有没有密文
+            .map(v -> VariableResponse.of(v,
+                Boolean.TRUE.equals(v.getIsSecret()) ? null : cipher.decrypt(v.getValueEnc())))
             .toList();
     }
 
@@ -42,6 +45,10 @@ public class VariableService {
         if (!KEY_PATTERN.matcher(request.key()).matches()) {
             throw ApiException.badRequest("INVALID_VARIABLE_KEY",
                 "变量 key 只能是小写点号命名，例如 spring.datasource.password");
+        }
+        if (Boolean.TRUE.equals(request.isSecret()) && Masker.MASK.equals(request.value())) {
+            throw ApiException.badRequest("SECRET_PLACEHOLDER_REJECTED",
+                "敏感值不能传脱敏占位符，请重新输入");
         }
         ProjectVariable variable = repository.findByProjectIdAndKey(projectId, request.key())
             .orElseGet(() -> {
