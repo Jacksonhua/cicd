@@ -13,6 +13,12 @@ public class ApiException extends RuntimeException {
         this.code = code;
     }
 
+    public ApiException(HttpStatus status, String code, String message, Throwable cause) {
+        super(message, cause);
+        this.status = status;
+        this.code = code;
+    }
+
     public static ApiException notFound(String code, String message) {
         return new ApiException(HttpStatus.NOT_FOUND, code, message);
     }
