@@ -139,7 +139,9 @@ SSE 事件名固定：`log`（`{offset, lines[]}`）、`stage`（`{stage, status
 | `webhook_delivery` | M3（V2 迁移） | M6 写入 |
 | `settings` | M6（V3 迁移） | 单行表，存并发/保留天数/serverBaseUrl/tagTimezone |
 
-迁移文件只增不改。**每个版本必须在两个目录各存一份**：```
+迁移文件只增不改。**每个版本必须在两个目录各存一份**：
+
+```
 resources/db/migration/mysql/V1__init_config.sql   ← 生产真相
 resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 ```
@@ -206,5 +208,6 @@ cicd:
 M3 负责把 `tag-timezone` 接入 `CicdProperties`（M1/M2 的构造是 `CicdProperties(String home, String secretKey)`，M3 改为 `CicdProperties(String home, String secretKey, String tagTimezone, Integer maxConcurrentBuilds, Integer logRetentionDays, Integer workspaceRetention, String serverBaseUrl, ToolProperties tools)` 并同步修正 M1/M2 里 `new CicdProperties(...)` 的调用与测试）。
 ## 9. 已知跨阶段约束
 
+- **slug 长度按 code point 计（上限 64）**，不是 UTF-16 单元。`Slug.from`/`withSuffix` 保证 `codePointCount(0, length) <= 64`；对含增补平面字符的字符串，Java `.length()` 可能为 128。下游不要用 `.length() <= 64` 或其他字节限制去二次校验。
 - **Docker 镜像名必须是 ASCII**（`[a-z0-9][a-z0-9._/-]*`）。项目 slug 允许中文（`订单服务`），所以当 `imageName` 为空、仓库也没有命名空间时，M4 不能直接拿 slug 当镜像名。规则：镜像名优先用 `imageName`；为空且 slug 含非 ASCII 时，M4 必须直接失败并提示"请为该项目的镜像名填写 ASCII 名称"，不要静默替换成拼音或哈希。M1 的解析预览应把这条作为可见告警。
 - **路径校验不解析 symlink**：`PathGuard` 只做字面越界判断。部署目录默认由本平台独占写入；如果将来允许他人写入 `deploy/`，必须补 `toRealPath` 校验。
