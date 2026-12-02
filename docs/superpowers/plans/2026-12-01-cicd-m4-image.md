@@ -38,8 +38,8 @@
 
 两处**向后兼容的增量**（不属于共享契约，属于 M2 交付物，已在下方 Task 中显式标注）：
 
-1. `CommandSpec` 增加第 5 个组件 `stdin`，并保留 4 参构造器 → M2 现有测试与调用点无需改动。
-2. `ProcessCommandRunner` 在 `start()` 后总是关闭子进程 stdin → 修复「读 stdin 的命令挂到超时」的隐患。
+1. `CommandSpec` 增加第 5 个组件 `stdin`，并保留 4 参构造器 → M2 现有测试与调用点无需改动。**必须在 M2 现有 record 上增量添加，保留 `describe()` / `maskText()` / `toString()` 覆盖与 `workDir` 校验**；照抄一个只有 5 个组件的记录会让 `GitService` 编译失败，record 默认 `toString()` 还会把 argv/env 明文打出来。
+2. `ProcessCommandRunner` 改为**显式接管 stdin**：先删掉 M2 的 `redirectInput(空设备)`，再在 `start()` 后写入 `spec.stdin()` 并**总是关闭**子进程 stdin（`stdin == null` 时也要关闭）→ 修复「读 stdin 的命令挂到超时」，同时让 `docker login --password-stdin` 真正收到密码。
 
 ## 上游依赖（实现前先确认存在）
 

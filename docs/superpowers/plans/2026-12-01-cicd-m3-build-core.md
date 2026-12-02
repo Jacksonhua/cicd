@@ -2328,6 +2328,8 @@ public class BuildCancelRegistry {
 
     public void requestCancel(long buildId) {
         flags.computeIfAbsent(buildId, key -> new AtomicBoolean(false)).set(true);
+        // 依赖 CommandRunner.cancel(runKey)：M3 开工第一步就要给 CommandRunner 加
+        // default run(runKey,...) / cancel(runKey)，不要等到任务 9（否则本任务编译不过）。
         commandRunner.cancel(runKey(buildId));
     }
 
@@ -2753,6 +2755,10 @@ public class BuildService {
                 "阶段不存在: " + buildId + "/" + type));
     }
 
+    // 注意：这里只是展示用分支名（空则显示 main）。
+    // CloneStage 传给 prepareWorkspace 的 ref 必须是「原始请求分支（可空）」或
+    // 「project.getDefaultBranch()（可空）」，两者都为空才由 GitService 回落 main→master。
+    // 若把这里默认出来的 "main" 当 ref 传下去，默认分支是 master 的仓库会永远构建失败。
     private static String resolveBranch(Project project, String requested) {
         if (requested != null && !requested.isBlank()) {
             return requested.trim();
@@ -4351,9 +4357,16 @@ Run: `cd backend && ./mvnw -q test -Dtest=CommandLineTokenizerTest,JarResolverTe
 
 Expected: 编译失败。
 
-- [ ] **Step 4: 改 `ProcessCommandRunner`**
+- [ ] **Step 4: 增量修改 `ProcessCommandRunner`**
 
-整体替换为：
+**不要整体替换。** M2 的实现已经包含四样必须保留的东西：
+
+1. 异常消息使用 `spec.describe()`（argv 脱敏），不能改回 `String.join(" ", argv)`
+2. `redirectInput` 指向空设备（M4 的 stdin 改造前，避免子进程读 stdin 卡死）
+3. 超时前快照 `descendants()` 再杀树（父进程死后子进程会被 reparent）
+4. `Capture` 内部同步 + `truncated` 标志（读取线程与主线程并发）
+
+本步骤只做增量：增加 `Map<String, Process>` 进程登记、`run(runKey, spec, sink)`、`cancel(runKey)`、`effectiveArgv`（Windows `.cmd/.bat` 包装）。下面的代码块是**参考片段**（展示登记与取消的组织方式），落地时要合并进 M2 现有实现，而不是删掉重写。
 
 ```java
 package com.local.cicd.exec;

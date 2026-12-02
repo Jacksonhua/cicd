@@ -26,6 +26,16 @@ public enum StageType { CLONE, BUILD, IMAGE, PUSH, TAG, PREPARE, DEPLOY }
 
 ## 2. 阶段接口与上下文
 
+包名固定（M4–M7 计划里的 import 以此为准）：
+
+| 包 | 内容 |
+|---|---|
+| `com.local.cicd.build` | `Build`、`BuildService`、`BuildStatus`、`StageType`、`StageStatus`、`TriggerType` |
+| `com.local.cicd.build.log` | `BuildLog`、日志读写 |
+| `com.local.cicd.pipeline` | `BuildContext`、`Stage`、`StageResult`、`BuildPipeline` |
+| `com.local.cicd.pipeline.stage` | `CloneStage`、`MavenBuildStage`、`TagAllocator`、`TagStage` 及 M4/M5 的阶段实现 |
+| `com.local.cicd.exec` / `git` / `docker` / `config` / `project` / `variable` / `registry` | 各自领域 |
+
 ```java
 public interface Stage {
     StageType type();
