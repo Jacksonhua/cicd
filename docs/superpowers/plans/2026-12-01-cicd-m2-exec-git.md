@@ -1019,20 +1019,43 @@ public interface TagSequenceRepository extends JpaRepository<TagSequence, TagSeq
 ```java
 package com.local.cicd.git;
 
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
-@Component
+@Service
 public class TagSequenceStore {
 
     private final TagSequenceRepository repository;
+    private final TransactionTemplate requiresNew;
 
-    public TagSequenceStore(TagSequenceRepository repository) {
+    public TagSequenceStore(TagSequenceRepository repository,
+                            PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        this.requiresNew = new TransactionTemplate(transactionManager);
+        this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Transactional
     public int nextSeq(long projectId, String pomVersion, String day) {
+        if (pomVersion == null || pomVersion.isBlank()) {
+            throw new IllegalArgumentException("pomVersion 不能为空");
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                Integer seq = requiresNew.execute(status -> bump(projectId, pomVersion, day));
+                if (seq != null) {
+                    return seq;
+                }
+            } catch (DuplicateKeyException e) {
+                // 另一个事务抢先插入了同一主键，重试一次即可读到它
+            }
+        }
+        throw new IllegalStateException(
+            "tag 序号分配失败（重试后仍冲突）: " + projectId + "/" + pomVersion + "/" + day);
+    }
+
+    private Integer bump(long projectId, String pomVersion, String day) {
         TagSequenceId id = new TagSequenceId(projectId, pomVersion, day);
         return repository.findForUpdate(id)
             .map(existing -> {
@@ -1051,16 +1074,9 @@ public class TagSequenceStore {
 }
 ```
 
-用 JPA 而不是 MySQL 原生 `ON DUPLICATE KEY UPDATE`，原因是开发/测试用 H2，原生语法不可移植。并发安全性靠两点：`PESSIMISTIC_WRITE` 锁住已有行；首次插入撞主键时由 `(project_id, tag_name)` 唯一约束兜底。同一项目的并发构建本来就被 `BuildDispatcher` 的单项目互斥挡住，所以这里不需要额外的重试循环。
+每一步的整段逻辑都在 `REQUIRES_NEW` 里，提交即释放锁。**不要**在外层先 `findForUpdate` 再开内层事务：MySQL 8 默认 RR 下，未命中的 `SELECT ... FOR UPDATE` 会加间隙锁，`REQUIRES_NEW` 只是挂起外层事务、锁不释放，内层 INSERT 会与自己的间隙锁冲突，卡满 `innodb_lock_wait_timeout`。H2 不模拟间隙锁，测试永远是绿的，这个坑只能在真库上暴露。
 
-- [ ] **Step 4: 运行确认通过**
-
-Run: `cd backend && ./mvnw -q test -Dtest=TagNameGeneratorTest,TagSequenceStoreIT`
-Expected: PASS（5 个用例）
-
-- [ ] **Step 5: Commit**
-
-```bash
+只捕获 `DuplicateKeyException`（重复主键），不要吞 `DataIntegrityViolationException`（外键/NOT NULL 需要带 cause 暴露）。bash
 git add backend/src/main/java/com/local/cicd/git backend/src/test/java/com/local/cicd/git/TagNameGeneratorTest.java backend/src/test/java/com/local/cicd/git/TagSequenceStoreIT.java
 git commit -m "feat: tag 名生成与按日序号原子自增"
 ```
