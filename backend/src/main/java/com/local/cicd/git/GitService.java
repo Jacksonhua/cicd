@@ -85,9 +85,14 @@ public class GitService {
         return workspace;
     }
 
-    /** 创建注解 tag；同名 tag 已存在时命令失败，转成 {@link GitException}。 */
+    /**
+     * 创建注解 tag；同名 tag 已存在时命令失败，转成 {@link GitException}。
+     * tagger 身份由 argv 显式给出，不依赖运行主机的 {@code ~/.gitconfig}：
+     * 干净的 CI 主机上 {@code git tag -a} 否则会报 unable to auto-detect email address。
+     */
     public void createAnnotatedTag(Path workspace, String tag, String message) {
-        exec(git(workspace, "-C", workspace.toString(), "tag", "-a", tag, "-m", message),
+        exec(git(workspace, "-c", "user.name=cicd", "-c", "user.email=cicd@local",
+            "-C", workspace.toString(), "tag", "-a", tag, "-m", message),
             "创建 tag 失败: " + tag);
     }
 
@@ -96,9 +101,20 @@ public class GitService {
      * tag 推送失败不得回滚已产出的镜像或已有 tag。
      */
     public PushStatus pushTag(Path workspace, String tag, GitAuth auth) {
+        return pushTagWithDetails(workspace, tag, auth).status();
+    }
+
+    /**
+     * 推送 tag 并带回失败原因，供 M3 在 WARNING 里展示。
+     * 成功时 message 为 null；失败时取脱敏输出的最后 20 行，截断到 2000 字符。
+     */
+    public TagOutcome pushTagWithDetails(Path workspace, String tag, GitAuth auth) {
         CommandResult result = runner.run(networkGit(workspace, auth,
-            "-C", workspace.toString(), "push", "origin", "refs/tags/" + tag), line -> { });
-        return result.success() ? PushStatus.PUSHED : PushStatus.FAILED;
+            "-C", workspace.toString(), "push", "origin", "--", "refs/tags/" + tag), line -> { });
+        if (result.success()) {
+            return new TagOutcome(tag, PushStatus.PUSHED, null);
+        }
+        return new TagOutcome(tag, PushStatus.FAILED, tail(result.output(), 20, 2000));
     }
 
     /** 列出工作区本地 tag，按字典序排序。 */
@@ -213,6 +229,16 @@ public class GitService {
     private String output(Path workDir, String... args) {
         CommandResult result = exec(git(workDir, args), "git " + args[0] + " 失败: " + workDir);
         return result.output().trim();
+    }
+
+    /** 取脱敏输出的末尾若干行并压到 maxChars 内；message 会进构建日志，绝不回显 token。 */
+    private static String tail(String output, int maxLines, int maxChars) {
+        List<String> lines = CommandSpec.maskText(output == null ? "" : output).lines()
+            .filter(line -> !line.isBlank())
+            .toList();
+        String joined = String.join(System.lineSeparator(),
+            lines.subList(Math.max(0, lines.size() - maxLines), lines.size()));
+        return joined.length() <= maxChars ? joined : joined.substring(joined.length() - maxChars);
     }
 
     private static Path inside(Path base, String relative, String message) {
