@@ -76,8 +76,8 @@
         <p>项目、变量（加密）、四种配置渲染、解析预览、凭证与镜像仓库</p>
         <footer><span>任务 <b>13 / 13</b></span><span>测试 <b>103</b></span></footer>
       </article>
-      <article class="ms next">
-        <header><span class="id">M2</span><b>执行层与 Git</b><span class="chip next">进行中</span></header>
+      <article class="ms wip">
+        <header><span class="id">M2</span><b>执行层与 Git</b><span class="chip wip">进行中</span></header>
         <p>进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送</p>
         <footer><span>任务 <b>0 / 7</b></span><span>测试 <b>—</b></span></footer>
       </article>
@@ -108,103 +108,159 @@
       </article>
   </div>
 
-  <h2>M1 任务明细</h2>
+  <h2>M1 配置域 任务明细</h2>
   <table>
     <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
     <tbody>
-        <tr>
-          <td class="num">1</td>
-          <td class="name">骨架与 H2 基座</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">89d2caa f0579f0</td>
-          <td class="note">prod 驱动继承、surefire 默认模式</td>
-        </tr>
-        <tr>
-          <td class="num">2</td>
-          <td class="name">双份 DDL + 一致性守卫</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">6c4823a b842bb0 3fc41b7</td>
-          <td class="note">守卫曾空转绿，已补非空断言与反向验证</td>
-        </tr>
-        <tr>
-          <td class="num">3</td>
-          <td class="name">AES-GCM 加密与脱敏</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">95a5195 606c146</td>
-          <td class="note">测试密钥 35→32 字节，严格校验</td>
-        </tr>
-        <tr>
-          <td class="num">4</td>
-          <td class="name">统一错误契约</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">b078ded 2d1576c 0f44d0c fbe4a9f</td>
-          <td class="note">框架 4xx 全家族映射，500 不泄漏；4 轮</td>
-        </tr>
-        <tr>
-          <td class="num">5</td>
-          <td class="name">slug 与路径防护</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">9b79403 64e7211</td>
-          <td class="note">code point 截断、跨平台绝对路径</td>
-        </tr>
-        <tr>
-          <td class="num">6</td>
-          <td class="name">项目 CRUD</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">240e94c 6f0dd3a</td>
-          <td class="note">slug 去重、引用校验、测试清库前移</td>
-        </tr>
-        <tr>
-          <td class="num">7</td>
-          <td class="name">约定解析器</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">aa4986b b3d21a0</td>
-          <td class="note">空白统一为 null，registry host 规范化</td>
-        </tr>
-        <tr>
-          <td class="num">8</td>
-          <td class="name">变量表</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">4a136bb 2a2042d</td>
-          <td class="note">拒绝 ******** 回传，列表不解密敏感值</td>
-        </tr>
-        <tr>
-          <td class="num">9</td>
-          <td class="name">四种渲染器</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">1422eea e1fd74f</td>
-          <td class="note">$ 转义、properties 首空格、yml 层级冲突</td>
-        </tr>
-        <tr>
-          <td class="num">10</td>
-          <td class="name">配置输出 CRUD</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">5a0b7dc e50a1bc</td>
-          <td class="note">重名 409，CUSTOM 模板单向清空</td>
-        </tr>
-        <tr>
-          <td class="num">11</td>
-          <td class="name">解析预览</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">9bec97b 02db88b</td>
-          <td class="note">掩码先于渲染；脱敏值按格式带引号</td>
-        </tr>
-        <tr>
-          <td class="num">12</td>
-          <td class="name">凭证与镜像仓库</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">d427d79 49a838b</td>
-          <td class="note">secret_enc 改 TEXT（RSA-2048 装不下）；409 冲突</td>
-        </tr>
-        <tr>
-          <td class="num">13</td>
-          <td class="name">回归与 demo</td>
-          <td><span class="dot"></span>已完成</td>
-          <td class="mono">c99069b c4f79f4 5f83aa7</td>
-          <td class="note">103 测试；H2 与 MySQL 双路径实跑</td>
-        </tr>
+      <tr>
+        <td class="num">1</td>
+        <td class="name">骨架与 H2 基座</td>
+        <td>已完成</td>
+        <td class="mono">89d2caa f0579f0</td>
+        <td class="note">prod 驱动继承、surefire 默认模式</td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td class="name">双份 DDL + 一致性守卫</td>
+        <td>已完成</td>
+        <td class="mono">6c4823a b842bb0 3fc41b7</td>
+        <td class="note">守卫曾空转绿，已补非空断言与反向验证</td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td class="name">AES-GCM 加密与脱敏</td>
+        <td>已完成</td>
+        <td class="mono">95a5195 606c146</td>
+        <td class="note">测试密钥 35→32 字节，严格校验</td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td class="name">统一错误契约</td>
+        <td>已完成</td>
+        <td class="mono">b078ded 2d1576c 0f44d0c fbe4a9f</td>
+        <td class="note">框架 4xx 全家族映射，500 不泄漏；4 轮</td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td class="name">slug 与路径防护</td>
+        <td>已完成</td>
+        <td class="mono">9b79403 64e7211</td>
+        <td class="note">code point 截断、跨平台绝对路径</td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td class="name">项目 CRUD</td>
+        <td>已完成</td>
+        <td class="mono">240e94c 6f0dd3a</td>
+        <td class="note">slug 去重、引用校验、测试清库前移</td>
+      </tr>
+      <tr>
+        <td class="num">7</td>
+        <td class="name">约定解析器</td>
+        <td>已完成</td>
+        <td class="mono">aa4986b b3d21a0</td>
+        <td class="note">空白统一为 null，registry host 规范化</td>
+      </tr>
+      <tr>
+        <td class="num">8</td>
+        <td class="name">变量表</td>
+        <td>已完成</td>
+        <td class="mono">4a136bb 2a2042d</td>
+        <td class="note">拒绝 ******** 回传，列表不解密敏感值</td>
+      </tr>
+      <tr>
+        <td class="num">9</td>
+        <td class="name">四种渲染器</td>
+        <td>已完成</td>
+        <td class="mono">1422eea e1fd74f</td>
+        <td class="note">$ 转义、properties 首空格、yml 层级冲突</td>
+      </tr>
+      <tr>
+        <td class="num">10</td>
+        <td class="name">配置输出 CRUD</td>
+        <td>已完成</td>
+        <td class="mono">5a0b7dc e50a1bc</td>
+        <td class="note">重名 409，CUSTOM 模板单向清空</td>
+      </tr>
+      <tr>
+        <td class="num">11</td>
+        <td class="name">解析预览</td>
+        <td>已完成</td>
+        <td class="mono">9bec97b 02db88b</td>
+        <td class="note">掩码先于渲染；脱敏值按格式带引号</td>
+      </tr>
+      <tr>
+        <td class="num">12</td>
+        <td class="name">凭证与镜像仓库</td>
+        <td>已完成</td>
+        <td class="mono">d427d79 49a838b</td>
+        <td class="note">secret_enc 改 TEXT（RSA-2048 装不下）；409 冲突</td>
+      </tr>
+      <tr>
+        <td class="num">13</td>
+        <td class="name">回归与 demo</td>
+        <td>已完成</td>
+        <td class="mono">c99069b c4f79f4 5f83aa7</td>
+        <td class="note">103 测试；H2 与 MySQL 双路径实跑</td>
+      </tr>
     </tbody>
   </table>
+  <h2>M2 执行层与 Git 任务明细</h2>
+  <table>
+    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td class="name">命令执行层</td>
+        <td>进行中</td>
+        <td class="mono"></td>
+        <td class="note">argv 执行、超时、输出流、环境白名单、进程树终止</td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td class="name">工具路径解析</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note">git/mvn/docker 定位与覆盖配置</td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td class="name">Maven 版本解析</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note">pom 父链与 ${revision}</td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td class="name">tag 名与序号</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note">项目+版本+当天自增</td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td class="name">凭据与 git 工作区</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note">镜像缓存、克隆、分支回落</td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td class="name">tag 创建与推送</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note">推送失败降级为警告</td>
+      </tr>
+      <tr>
+        <td class="num">7</td>
+        <td class="name">工作流验收</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note">clone→版本→tag 端到端</td>
+      </tr>
+    </tbody>
+  </table>
+
 
   <div class="foot">
     本页由 <code>docs/progress.json</code> 生成：编辑 JSON 后运行 <code>scripts/build-progress.ps1</code>，会同时更新 <code>docs/PROGRESS.md</code> 与本页。<br>

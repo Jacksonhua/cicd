@@ -27,9 +27,17 @@
     {
       "id": "M2",
       "name": "执行层与 Git",
-      "status": "next",
-      "taskCount": 7,
-      "summary": "进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送"
+      "status": "wip",
+      "summary": "进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送",
+      "tasks": [
+        { "id": 1, "name": "命令执行层", "status": "wip", "commits": [], "note": "argv 执行、超时、输出流、环境白名单、进程树终止" },
+        { "id": 2, "name": "工具路径解析", "status": "planned", "commits": [], "note": "git/mvn/docker 定位与覆盖配置" },
+        { "id": 3, "name": "Maven 版本解析", "status": "planned", "commits": [], "note": "pom 父链与 ${revision}" },
+        { "id": 4, "name": "tag 名与序号", "status": "planned", "commits": [], "note": "项目+版本+当天自增" },
+        { "id": 5, "name": "凭据与 git 工作区", "status": "planned", "commits": [], "note": "镜像缓存、克隆、分支回落" },
+        { "id": 6, "name": "tag 创建与推送", "status": "planned", "commits": [], "note": "推送失败降级为警告" },
+        { "id": 7, "name": "工作流验收", "status": "planned", "commits": [], "note": "clone→版本→tag 端到端" }
+      ]
     },
     {
       "id": "M3",

@@ -48,17 +48,18 @@ foreach ($m in $data.milestones) {
 }
 [void]$md.AppendLine("")
 
-$m1 = $data.milestones | Where-Object { $_.id -eq "M1" }
-if ($m1 -and $m1.PSObject.Properties.Name -contains "tasks" -and $m1.tasks) {
-    [void]$md.AppendLine("## M1 任务明细")
-    [void]$md.AppendLine("")
-    [void]$md.AppendLine("| # | 任务 | 状态 | 提交 | 备注 |")
-    [void]$md.AppendLine("|---|---|---|---|---|")
-    foreach ($t in $m1.tasks) {
-        $commits = ($t.commits -join " ")
-        [void]$md.AppendLine("| $($t.id) | $($t.name) | $($statusText[$t.status]) | @@$commits@@ | $($t.note) |")
+foreach ($m in $data.milestones) {
+    if ($m.PSObject.Properties.Name -contains "tasks" -and $m.tasks) {
+        [void]$md.AppendLine("## $($m.id) $($m.name) 任务明细")
+        [void]$md.AppendLine("")
+        [void]$md.AppendLine("| # | 任务 | 状态 | 提交 | 备注 |")
+        [void]$md.AppendLine("|---|---|---|---|---|")
+        foreach ($t in $m.tasks) {
+            $commits = ($t.commits -join " ")
+            [void]$md.AppendLine("| $($t.id) | $($t.name) | $($statusText[$t.status]) | @@$commits@@ | $($t.note) |")
+        }
+        [void]$md.AppendLine("")
     }
-    [void]$md.AppendLine("")
 }
 
 [void]$md.AppendLine("## 如何验证")
@@ -92,18 +93,25 @@ foreach ($m in $data.milestones) {
     [void]$rows.AppendLine("      </article>")
 }
 
-$taskRows = New-Object System.Text.StringBuilder
-if ($m1 -and $m1.PSObject.Properties.Name -contains "tasks" -and $m1.tasks) {
-    foreach ($t in $m1.tasks) {
+$taskSections = New-Object System.Text.StringBuilder
+foreach ($m in $data.milestones) {
+    if (-not ($m.PSObject.Properties.Name -contains "tasks" -and $m.tasks)) { continue }
+    [void]$taskSections.AppendLine("  <h2>$($m.id) $($m.name) 任务明细</h2>")
+    [void]$taskSections.AppendLine("  <table>")
+    [void]$taskSections.AppendLine("    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>")
+    [void]$taskSections.AppendLine("    <tbody>")
+    foreach ($t in $m.tasks) {
         $commits = ($t.commits -join " ")
-        [void]$taskRows.AppendLine("        <tr>")
-        [void]$taskRows.AppendLine("          <td class=""num"">$($t.id)</td>")
-        [void]$taskRows.AppendLine("          <td class=""name"">$($t.name)</td>")
-        [void]$taskRows.AppendLine("          <td><span class=""dot""></span>$($statusText[$t.status])</td>")
-        [void]$taskRows.AppendLine("          <td class=""mono"">$commits</td>")
-        [void]$taskRows.AppendLine("          <td class=""note"">$($t.note)</td>")
-        [void]$taskRows.AppendLine("        </tr>")
+        [void]$taskSections.AppendLine("      <tr>")
+        [void]$taskSections.AppendLine("        <td class=""num"">$($t.id)</td>")
+        [void]$taskSections.AppendLine("        <td class=""name"">$($t.name)</td>")
+        [void]$taskSections.AppendLine("        <td>$($statusText[$t.status])</td>")
+        [void]$taskSections.AppendLine("        <td class=""mono"">$commits</td>")
+        [void]$taskSections.AppendLine("        <td class=""note"">$($t.note)</td>")
+        [void]$taskSections.AppendLine("      </tr>")
     }
+    [void]$taskSections.AppendLine("    </tbody>")
+    [void]$taskSections.AppendLine("  </table>")
 }
 
 $html = @"
@@ -182,12 +190,7 @@ $html = @"
   <div class="msgrid">
 $($rows.ToString())  </div>
 
-  <h2>M1 任务明细</h2>
-  <table>
-    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
-    <tbody>
-$($taskRows.ToString())    </tbody>
-  </table>
+$($taskSections.ToString())
 
   <div class="foot">
     本页由 <code>docs/progress.json</code> 生成：编辑 JSON 后运行 <code>scripts/build-progress.ps1</code>，会同时更新 <code>docs/PROGRESS.md</code> 与本页。<br>
