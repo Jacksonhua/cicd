@@ -35,7 +35,7 @@
         { "id": 3, "name": "Maven 版本解析", "status": "done", "commits": ["f80ca38","bc482a1"], "note": "project 版本优先于 parent，空版本失败，XXE 禁用" },
         { "id": 4, "name": "tag 名与序号", "status": "done", "commits": ["2f8474c","00f316e"], "note": "单事务读+插避免间隙锁；只重试主键冲突" },
         { "id": 5, "name": "凭据与 git 工作区", "status": "done", "commits": ["aa18987","27adaee","4b1127a"], "note": "显式 ref 不回落；输出/argv 脱敏；鉴权只给联网命令" },
-        { "id": 6, "name": "tag 创建与推送", "status": "planned", "commits": [], "note": "推送失败降级为警告" },
+        { "id": 6, "name": "tag 创建与推送", "status": "done", "commits": ["607d54a","d824e51","a070991"], "note": "tag 自带身份；推送失败保留原因并降级" },
         { "id": 7, "name": "工作流验收", "status": "planned", "commits": [], "note": "clone→版本→tag 端到端" }
       ]
     },
