@@ -1,14 +1,12 @@
 package com.local.cicd.git;
 
-import java.util.Optional;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.stereotype.Component;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@Component
+@Service
 public class TagSequenceStore {
 
     private final TagSequenceRepository repository;
@@ -24,44 +22,42 @@ public class TagSequenceStore {
     /**
      * 项目 + pom 版本 + 当天作用域内原子自增，返回分配到的序号。
      *
-     * <p>已有行用 PESSIMISTIC_WRITE 锁住后自增；首次插入撞主键时由唯一约束兜底，
-     * 在独立事务里插入失败不污染外层事务，随后重读一次，仍不存在则抛出。
+     * <p>读 + 自增/插入整体在一个独立事务里完成：提交即释放行锁，不存在“外层持锁等内层插入”
+     * 的环。首次插入撞主键（另一个事务抢先插入）时，在事务外重试一次；再失败则抛出并保留原始 cause。
      */
-    @Transactional
     public int nextSeq(long projectId, String pomVersion, String day) {
-        TagSequenceId id = new TagSequenceId(projectId, pomVersion, day);
-        Optional<TagSequence> existing = repository.findForUpdate(id);
-        if (existing.isPresent()) {
-            return bump(existing.get());
+        TagNameGenerator.requirePomVersion(pomVersion);
+        DuplicateKeyException lastConflict = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                Integer seq = requiresNew.execute(status -> bump(projectId, pomVersion, day));
+                if (seq != null) {
+                    return seq;
+                }
+            } catch (DuplicateKeyException e) {
+                // 另一个事务先插入了同一主键，重试一次即可读到它
+                lastConflict = e;
+            }
         }
-        if (insertFirst(id)) {
-            return 1;
-        }
-        // 唯一的重试：别的线程刚刚插入了同一作用域的行，重读后自增；再失败就直接抛
-        return repository.findForUpdate(id)
-            .map(TagSequenceStore::bump)
-            .orElseThrow(() -> new IllegalStateException(
-                "tag 序号插入冲突后重试仍失败: project=" + projectId
-                    + ", pomVersion=" + pomVersion + ", day=" + day));
+        throw new IllegalStateException(
+            "tag 序号分配失败（重试后仍冲突）: " + projectId + "/" + pomVersion + "/" + day,
+            lastConflict);
     }
 
-    private boolean insertFirst(TagSequenceId id) {
-        try {
-            requiresNew.executeWithoutResult(status -> {
+    private Integer bump(long projectId, String pomVersion, String day) {
+        TagSequenceId id = new TagSequenceId(projectId, pomVersion, day);
+        return repository.findForUpdate(id)
+            .map(existing -> {
+                int next = existing.getLastSeq() + 1;
+                existing.setLastSeq(next);
+                return next;
+            })
+            .orElseGet(() -> {
                 TagSequence created = new TagSequence();
                 created.setId(id);
                 created.setLastSeq(1);
                 repository.saveAndFlush(created);
+                return 1;
             });
-            return true;
-        } catch (DataIntegrityViolationException e) {
-            return false;
-        }
-    }
-
-    private static int bump(TagSequence sequence) {
-        int next = sequence.getLastSeq() + 1;
-        sequence.setLastSeq(next);
-        return next;
     }
 }

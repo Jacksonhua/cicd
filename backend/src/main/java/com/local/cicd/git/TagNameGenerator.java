@@ -12,7 +12,14 @@ public final class TagNameGenerator {
     }
 
     public static String tag(String pomVersion, LocalDate day, int seq) {
-        return "v" + pomVersion + "-" + DAY.format(day) + "-"
+        return "v" + requirePomVersion(pomVersion) + "-" + DAY.format(day) + "-"
             + String.format(Locale.ROOT, "%02d", seq);
+    }
+
+    static String requirePomVersion(String pomVersion) {
+        if (pomVersion == null || pomVersion.isBlank()) {
+            throw new IllegalArgumentException("pomVersion 不能为空");
+        }
+        return pomVersion;
     }
 }

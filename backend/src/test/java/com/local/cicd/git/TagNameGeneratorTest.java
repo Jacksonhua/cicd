@@ -1,6 +1,7 @@
 package com.local.cicd.git;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -24,5 +25,13 @@ class TagNameGeneratorTest {
     void keepsSnapshotQualifier() {
         assertThat(TagNameGenerator.tag("3.0.0-SNAPSHOT", day, 3))
             .isEqualTo("v3.0.0-SNAPSHOT-261201-03");
+    }
+
+    @Test
+    void rejectsBlankPomVersion() {
+        assertThatThrownBy(() -> TagNameGenerator.tag(" ", day, 1))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> TagNameGenerator.tag(null, day, 1))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }

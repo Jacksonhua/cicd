@@ -20,9 +20,9 @@ public class TagSequenceId implements Serializable {
     @Column(name = "project_id")
     private Long projectId;
 
-    @Column(name = "pom_version")
+    @Column(name = "pom_version", length = 100, nullable = false)
     private String pomVersion;
 
-    @Column(name = "seq_day")
+    @Column(name = "seq_day", length = 6, nullable = false)
     private String seqDay;
 }
