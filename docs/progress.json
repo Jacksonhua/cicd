@@ -598,9 +598,11 @@
         {
           "id": 7,
           "name": "构建详情（时间线 + SSE 日志）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "331d9a3"
+          ],
+          "note": "offset 单调保护与指数退避；终态关流；7 阶段时间线 + 终端日志 + SSE 状态条；构建/部署/详情页；15 用例"
         },
         {
           "id": 8,
