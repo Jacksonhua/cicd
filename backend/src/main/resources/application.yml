@@ -27,6 +27,9 @@ cicd:
   log-retention-days: ${CICD_LOG_RETENTION_DAYS:30}
   workspace-retention: ${CICD_WORKSPACE_RETENTION:5}
   server-base-url: ${CICD_SERVER_BASE_URL:}
+  # 每日保留策略清理；false 可关闭，cron 为服务器本地时区
+  retention-enabled: ${CICD_RETENTION_ENABLED:true}
+  retention-cron: "${CICD_RETENTION_CRON:0 30 3 * * *}"
   dispatch:
     enabled: ${CICD_DISPATCH_ENABLED:true}
   tools:
