@@ -63,6 +63,10 @@ public class WebhookService {
             throw unauthorized();
         }
 
+        if (call.body() == null || call.body().length == 0) {
+            throw new WebhookPayloadException("webhook body 为空");
+        }
+
         String event = call.headers().event();
         if (event == null || !PUSH_EVENT.equals(event.trim().toLowerCase(Locale.ROOT))) {
             log.info("webhook 忽略 slug={} reason=not_push event={}",
