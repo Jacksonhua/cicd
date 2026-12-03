@@ -64,6 +64,9 @@ public class CloneStage implements Stage {
         probeGit(ctx);
 
         String ref = resolveRef(ctx);
+        // 先说清楚这一步在做什么：CLONE 阶段除了拉代码，还要读 pom 版本、写 BUILD 配置
+        ctx.getLog().line("拉取代码: " + CommandSpec.maskText(ctx.getProject().getRepoUrl())
+            + "（" + (ref == null ? "默认分支 main → master" : ref) + "）");
         CloneResult clone = gitService.prepareWorkspace(
             ctx.getBuildNo(),
             ctx.getSettings().slug(),

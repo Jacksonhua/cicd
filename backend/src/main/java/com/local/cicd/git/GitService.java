@@ -90,7 +90,9 @@ public class GitService {
 
         Path pom = modulePath == null || modulePath.isBlank()
             ? workspace.resolve("pom.xml")
-            : inside(workspace, modulePath, "非法的模块路径: " + modulePath).resolve("pom.xml");
+            : inside(workspace, modulePath,
+                "模块路径必须是仓库内的相对路径（例如 backend 或 backend/service）: "
+                    + modulePath).resolve("pom.xml");
 
         return new CloneResult(workspace, sha, subject, pomVersionReader.read(pom));
     }

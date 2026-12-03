@@ -46,6 +46,26 @@ class GitServiceTest {
     }
 
     @Test
+    void readsPomFromModuleSubdirectory() throws Exception {
+        try (GitFixture fixture = GitFixture.create("2.3.4")) {
+            Path backend = Files.createDirectories(fixture.seed.resolve("backend"));
+            Files.move(fixture.seed.resolve("pom.xml"), backend.resolve("pom.xml"));
+            fixture.exec(fixture.seed, "git", "add", "-A");
+            fixture.exec(fixture.seed, "git", "-c", "user.name=f", "-c", "user.email=f@l",
+                "commit", "-m", "move pom into backend");
+            fixture.exec(fixture.seed, "git", "push");
+
+            CloneResult result = service(Files.createTempDirectory("cicd-home-"))
+                .prepareWorkspace(1L, "demo", fixture.remote.toString(), "main", "backend",
+                    GitAuth.none());
+
+            // 模块路径是仓库内相对路径：版本号从 backend/pom.xml 读，不是根 pom.xml
+            assertThat(result.pomVersion()).isEqualTo("2.3.4");
+            assertThat(result.workspace().resolve("backend/pom.xml")).exists();
+        }
+    }
+
+    @Test
     void reusesMirrorAndClonesSecondBuild() throws Exception {
         try (GitFixture fixture = GitFixture.create("1.0.0")) {
             Path home = Files.createTempDirectory("cicd-home-");

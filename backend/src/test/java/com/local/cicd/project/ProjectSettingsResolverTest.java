@@ -65,6 +65,29 @@ class ProjectSettingsResolverTest {
     }
 
     @Test
+    void normalizesModulePathToRepoRelative() {
+        Project p = minimal();
+        p.setModulePath("/backend/");
+
+        ResolvedProjectSettings s = resolver.resolve(p, null);
+
+        // 多打的斜杠不该让 CLONE 阶段报"非法的模块路径"
+        assertThat(s.modulePath()).isEqualTo("backend");
+        assertThat(s.buildCommand())
+            .isEqualTo("mvn -B -DskipTests -Dfile.encoding=UTF-8 -pl backend -am clean package");
+    }
+
+    @Test
+    void normalizesWindowsSeparatorsAndBareSeparator() {
+        Project p = minimal();
+        p.setModulePath("backend\\service-a");
+        assertThat(resolver.resolve(p, null).modulePath()).isEqualTo("backend/service-a");
+
+        p.setModulePath("/");
+        assertThat(resolver.resolve(p, null).modulePath()).isNull();
+    }
+
+    @Test
     void customBuildCommandIsUsedVerbatim() {
         Project p = minimal();
         p.setModulePath("service-a");

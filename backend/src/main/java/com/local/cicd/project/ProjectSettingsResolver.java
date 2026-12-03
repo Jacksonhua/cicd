@@ -9,7 +9,7 @@ public class ProjectSettingsResolver {
 
     public ResolvedProjectSettings resolve(Project p, RegistryView registry) {
         String imageName = orDefault(p.getImageName(), p.getSlug());
-        String modulePath = blankToNull(p.getModulePath());
+        String modulePath = normalizeModulePath(p.getModulePath());
         String imageRepo = registry == null
             ? imageName
             : RegistryHost.normalize(registry.host()) + "/"
@@ -37,12 +37,30 @@ public class ProjectSettingsResolver {
         return "mvn -B -DskipTests -Dfile.encoding=UTF-8" + module + " clean package";
     }
 
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
+    /**
+     * 模块路径一律按"仓库内相对路径"解释。用户习惯写成 {@code /backend} 或 {@code backend/}，
+     * 去掉首尾分隔符后与 {@code backend} 等价；不能因为多打一个斜杠就让整个 CLONE 阶段失败。
+     * 真正越界的写法（{@code ../x}、盘符）仍交给 PathGuard 拒绝。
+     */
+    static String normalizeModulePath(String value) {
+        if (!hasText(value)) {
+            return null;
+        }
+        String path = value.trim().replace('\\', '/');
+        while (path.startsWith("/")) {
+            path = path.substring(1);
+        }
+        while (path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        if (path.isEmpty() || ".".equals(path)) {
+            return null;
+        }
+        return path;
     }
 
-    private static String blankToNull(String value) {
-        return hasText(value) ? value : null;
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private static String orDefault(String value, String fallback) {
