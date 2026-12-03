@@ -589,9 +589,11 @@
         {
           "id": 6,
           "name": "解析预览抽屉",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "eedbfdf"
+          ],
+          "note": "契约字段内的解析结果 + 深度脱敏代码面板；BUILD 锚点说明不伪造；4 用例"
         },
         {
           "id": 7,
