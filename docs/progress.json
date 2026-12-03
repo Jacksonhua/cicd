@@ -571,9 +571,11 @@
         {
           "id": 4,
           "name": "项目布局与设置页",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "412f8ad"
+          ],
+          "note": "约定 placeholder 与三态开关；空串→null 才进请求体；项目 Tab 布局与嵌套路由；16 用例"
         },
         {
           "id": 5,
