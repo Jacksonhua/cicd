@@ -53,8 +53,8 @@
         { "id": 5, "name": "日志层与脱敏", "status": "done", "commits": ["d19be85"], "note": "FileBuildLog/SecretMasker/BuildLogReader，写前脱敏，185 用例全绿" },
         { "id": 6, "name": "BuildService（建单/流转/取消/分页/恢复）", "status": "done", "commits": ["03a42dd"], "note": "项目行锁、buildNo 自增、7 阶段、recover 中断/重入队" },
         { "id": 7, "name": "阶段契约与 PipelineRunner", "status": "done", "commits": ["03a42dd"], "note": "与 Task 6 编译耦合合并提交；未注册阶段默认失败、WARNING 不中断" },
-        { "id": 8, "name": "BuildDispatcher（并发/互斥/恢复）", "status": "done", "commits": ["e06ede9"], "note": "Semaphore 全局并发 + 项目互斥 + 启动恢复；drain() 存理论竞态待后续评估" },
-        { "id": 9, "name": "CloneStage 与 MavenBuildStage", "status": "planned", "commits": [], "note": "" },
+        { "id": 8, "name": "BuildDispatcher（并发/互斥/恢复）", "status": "done", "commits": ["e06ede9", "ca43dff"], "note": "Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续" },
+        { "id": 9, "name": "CloneStage 与 MavenBuildStage", "status": "done", "commits": ["d4bb5b0"], "note": "CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配" },
         { "id": 10, "name": "TagStage 与 HTTP 层", "status": "planned", "commits": [], "note": "" }
       ]
     },
