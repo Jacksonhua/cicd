@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M6（待开始）",
+  "currentMilestone": "M6（进行中）",
   "milestones": [
     {
       "id": "M1",
@@ -464,9 +464,60 @@
     {
       "id": "M6",
       "name": "Webhook 与运维",
-      "status": "planned",
+      "status": "wip",
       "taskCount": 7,
-      "summary": "签名验签、投递去重、重推 tag、清理策略、全局设置"
+      "summary": "签名验签、投递去重、重推 tag、清理策略、全局设置",
+      "tasks": [
+        {
+          "id": 1,
+          "name": "webhook token 派生与 HMAC 验签",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 2,
+          "name": "push 解析、投递去重与触发决策",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 3,
+          "name": "webhook 控制器与项目地址接口",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 4,
+          "name": "重推 tag",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 5,
+          "name": "日志与工作区保留清理",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 6,
+          "name": "全局设置接口与 V3 迁移",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 7,
+          "name": "验收、nginx 运维文档",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        }
+      ]
     },
     {
       "id": "M7",

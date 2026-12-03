@@ -60,7 +60,7 @@
     <h1>CI/CD 项目进度<small>SELF-HOSTED PIPELINE · MILESTONE BOARD</small></h1>
     <div class="meta">
       最后更新 <b>2026-12-03</b><br>
-      当前里程碑 <b>M6（待开始）</b><br>
+      当前里程碑 <b>M6（进行中）</b><br>
       完成度 <b>43 / 58</b>
     </div>
   </div>
@@ -96,8 +96,8 @@
         <p>配置落盘、compose 校验与启动、部署记录与历史镜像重部署</p>
         <footer><span>任务 <b>7 / 7</b></span><span>测试 <b>322</b></span></footer>
       </article>
-      <article class="ms planned">
-        <header><span class="id">M6</span><b>Webhook 与运维</b><span class="chip planned">未开始</span></header>
+      <article class="ms wip">
+        <header><span class="id">M6</span><b>Webhook 与运维</b><span class="chip wip">进行中</span></header>
         <p>签名验签、投递去重、重推 tag、清理策略、全局设置</p>
         <footer><span>任务 <b>0 / 7</b></span><span>测试 <b>—</b></span></footer>
       </article>
@@ -436,6 +436,61 @@
         <td>已完成</td>
         <td class="mono">9db2683</td>
         <td class="note">重部署只重写部署目录+config -q+up，不产新 build/tag；未知/他人 build 404、无镜像 409；列表不返回快照正文</td>
+      </tr>
+    </tbody>
+  </table>
+  <h2>M6 Webhook 与运维 任务明细</h2>
+  <table>
+    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td class="name">webhook token 派生与 HMAC 验签</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td class="name">push 解析、投递去重与触发决策</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td class="name">webhook 控制器与项目地址接口</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td class="name">重推 tag</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td class="name">日志与工作区保留清理</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td class="name">全局设置接口与 V3 迁移</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">7</td>
+        <td class="name">验收、nginx 运维文档</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
       </tr>
     </tbody>
   </table>
