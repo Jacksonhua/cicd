@@ -52,4 +52,13 @@ class SecretCipherTest {
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("CICD_SECRET_KEY");
     }
+
+    @Test
+    void derivesStableKeyPerPurpose() {
+        byte[] first = cipher.derive("webhook-token:demo");
+        byte[] again = cipher.derive("webhook-token:demo");
+
+        assertThat(first).hasSize(32).isEqualTo(again);
+        assertThat(cipher.derive("webhook-token:other")).isNotEqualTo(first);
+    }
 }

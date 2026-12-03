@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
@@ -76,6 +77,17 @@ public class SecretCipher {
             return new String(cipher.doFinal(cipherText), StandardCharsets.UTF_8);
         } catch (Exception e) {
             throw new SecretCipherException("解密失败", e);
+        }
+    }
+
+    /** 用主密钥派生用途隔离的子密钥：同一 purpose 恒定，不同 purpose 互不相关，不泄漏主密钥。 */
+    public byte[] derive(String purpose) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(key);
+            return mac.doFinal(("cicd:" + purpose).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new SecretCipherException("派生子密钥失败", e);
         }
     }
 }
