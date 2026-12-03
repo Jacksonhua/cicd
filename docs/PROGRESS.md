@@ -2,13 +2,13 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M3（进行中）** · 总进度：**27 / 58（47%）**
+最后更新：**2026-12-03** · 当前里程碑：**M3（进行中）** · 总进度：**28 / 58（48%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
 | M1 配置域 | 已完成 | 13 / 13 | 103 | 项目、变量（加密）、四种配置渲染、解析预览、凭证与镜像仓库 |
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
-| M3 构建内核 | 进行中 | 7 / 10 | — | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
+| M3 构建内核 | 进行中 | 8 / 10 | — | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
 | M4 镜像阶段 | 未开始 | 0 / 6 | — | Dockerfile 物化、docker build、login/push（stub 测试） |
 | M5 部署阶段 | 未开始 | 0 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
@@ -55,7 +55,7 @@
 | 5 | 日志层与脱敏 | 已完成 | `d19be85` | FileBuildLog/SecretMasker/BuildLogReader，写前脱敏，185 用例全绿 |
 | 6 | BuildService（建单/流转/取消/分页/恢复） | 已完成 | `03a42dd` | 项目行锁、buildNo 自增、7 阶段、recover 中断/重入队 |
 | 7 | 阶段契约与 PipelineRunner | 已完成 | `03a42dd` | 与 Task 6 编译耦合合并提交；未注册阶段默认失败、WARNING 不中断 |
-| 8 | BuildDispatcher（并发/互斥/恢复） | 未开始 | `` |  |
+| 8 | BuildDispatcher（并发/互斥/恢复） | 已完成 | `e06ede9` | Semaphore 全局并发 + 项目互斥 + 启动恢复；drain() 存理论竞态待后续评估 |
 | 9 | CloneStage 与 MavenBuildStage | 未开始 | `` |  |
 | 10 | TagStage 与 HTTP 层 | 未开始 | `` |  |
 
