@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 public record CommandSpec(List<String> argv, Path workDir, Map<String, String> env,
-                          Duration timeout) {
+                          Duration timeout, String stdin) {
 
     private static final Pattern URL_USERINFO =
         Pattern.compile("([A-Za-z][A-Za-z0-9+.\\-]*://)[^/@\\s]+@");
@@ -38,12 +38,17 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
         }
     }
 
+    /** 兼容 M2 的四参构造：不向子进程写入 stdin。 */
+    public CommandSpec(List<String> argv, Path workDir, Map<String, String> env, Duration timeout) {
+        this(argv, workDir, env, timeout, null);
+    }
+
     public static CommandSpec of(Path workDir, String... argv) {
         return new CommandSpec(List.of(argv), workDir, Map.of(), Duration.ofMinutes(10));
     }
 
     public CommandSpec withTimeout(Duration value) {
-        return new CommandSpec(argv, workDir, env, value);
+        return new CommandSpec(argv, workDir, env, value, stdin);
     }
 
     public CommandSpec withEnv(Map<String, String> extra) {
@@ -51,7 +56,12 @@ public record CommandSpec(List<String> argv, Path workDir, Map<String, String> e
         if (extra != null) {
             merged.putAll(extra);
         }
-        return new CommandSpec(argv, workDir, merged, timeout);
+        return new CommandSpec(argv, workDir, merged, timeout, stdin);
+    }
+
+    /** 写入子进程 stdin 后立即关闭。密码等敏感值只走这里，不走 argv。 */
+    public CommandSpec withStdin(String value) {
+        return new CommandSpec(argv, workDir, env, timeout, value);
     }
 
     /**

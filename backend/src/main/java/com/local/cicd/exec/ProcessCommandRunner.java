@@ -1,7 +1,6 @@
 package com.local.cicd.exec;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -72,8 +71,6 @@ public class ProcessCommandRunner implements CommandRunner {
         ProcessBuilder builder = new ProcessBuilder(launchArgv(spec.argv()));
         builder.directory(spec.workDir().toFile());
         builder.redirectErrorStream(true);
-        // Redirect.DISCARD 只对输出有效；输入用系统空设备，避免子进程读 stdin 挂住
-        builder.redirectInput(ProcessBuilder.Redirect.from(nullDevice()));
         builder.environment().clear();
         Map<String, String> parent = System.getenv();
         for (String key : ENV_ALLOWLIST) {
@@ -89,6 +86,7 @@ public class ProcessCommandRunner implements CommandRunner {
         Process process;
         try {
             process = builder.start();
+            feedStdin(process, spec.stdin());
         } catch (Exception e) {
             throw new CommandExecutionException("命令启动失败: " + spec.describe(), e);
         }
@@ -138,6 +136,18 @@ public class ProcessCommandRunner implements CommandRunner {
 
         return new CommandResult(exitCode, timedOut,
             Duration.between(start, Instant.now()), capture.output());
+    }
+
+    /** 有内容先写，写完必定关闭；无内容也关闭，避免子进程一直等 stdin。 */
+    private static void feedStdin(Process process, String stdin) {
+        try (java.io.OutputStream out = process.getOutputStream()) {
+            if (stdin != null) {
+                out.write(stdin.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            }
+        } catch (java.io.IOException ignored) {
+            // 进程已退出或未读取 stdin，不影响命令结果判定
+        }
     }
 
     private static void pump(Process process, OutputSink sink, Capture capture) {
@@ -191,10 +201,6 @@ public class ProcessCommandRunner implements CommandRunner {
     private static void forceKill(Process process, List<ProcessHandle> descendants) {
         descendants.forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly();
-    }
-
-    private static File nullDevice() {
-        return new File(Platform.isWindows() ? "NUL" : "/dev/null");
     }
 
     /**
