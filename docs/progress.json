@@ -498,9 +498,11 @@
         {
           "id": 4,
           "name": "重推 tag",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "dc618e6"
+          ],
+          "note": "从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS"
         },
         {
           "id": 5,
