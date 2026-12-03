@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M7（进行中）",
+  "currentMilestone": "全部里程碑完成（M1–M7）",
   "milestones": [
     {
       "id": "M1",
@@ -537,7 +537,7 @@
     {
       "id": "M7",
       "name": "前端与交付",
-      "status": "wip",
+      "status": "done",
       "taskCount": 8,
       "summary": "React 控制台、SSE 日志、单 jar 发布与 nginx",
       "tasks": [
@@ -607,11 +607,14 @@
         {
           "id": 8,
           "name": "生产构建接入、nginx、交付验证",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "48747c1"
+          ],
+          "note": "-Pfrontend 单 jar（enforcer 检查真实落点，绕开 3.4.1 的 .. 误判）；SPA 回退；nginx/systemd/env 样例；jar 冒烟 200；后端 388 + 前端 45 用例"
         }
-      ]
+      ],
+      "tests": 388
     }
   ]
 }
