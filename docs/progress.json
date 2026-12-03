@@ -370,9 +370,11 @@
         {
           "id": 5,
           "name": "PushStage（PUSH 阶段）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "0fa261a"
+          ],
+          "note": "未配置 registry 零调用 SKIPPED；login 失败不 push；push 失败抛异常阻塞部署且保留 imageRef"
         },
         {
           "id": 6,
