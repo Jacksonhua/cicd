@@ -553,9 +553,11 @@
         {
           "id": 2,
           "name": "共享契约类型与 API 客户端",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "41dddcb"
+          ],
+          "note": "契约前端投影 + fetch 封装（ApiError/NetworkError/204/非 JSON 兜底/Abort 透传）+ 资源端点；7 用例"
         },
         {
           "id": 3,
