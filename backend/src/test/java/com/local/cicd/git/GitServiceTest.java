@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.local.cicd.exec.CommandResolver;
 import com.local.cicd.exec.CommandResult;
 import com.local.cicd.exec.CommandRunner;
+import com.local.cicd.exec.CommandSpec;
+import com.local.cicd.exec.OutputSink;
 import com.local.cicd.exec.ProcessCommandRunner;
 import com.local.cicd.exec.ToolProperties;
 import com.local.cicd.registry.CredentialType;
@@ -158,8 +160,23 @@ class GitServiceTest {
         Path home = Files.createTempDirectory("cicd-home-");
         String secret = "supersecret";
         String url = "https://u:" + secret + "@127.0.0.1:1/x.git";
-        CommandRunner failing = (spec, sink) -> new CommandResult(128, false, Duration.ZERO,
-            "fatal: unable to access '" + url + "': Could not resolve host");
+        CommandRunner failing = new CommandRunner() {
+            @Override
+            public CommandResult run(CommandSpec spec, OutputSink sink) {
+                return new CommandResult(128, false, Duration.ZERO,
+                    "fatal: unable to access '" + url + "': Could not resolve host");
+            }
+
+            @Override
+            public CommandResult run(String runKey, CommandSpec spec, OutputSink sink) {
+                return run(spec, sink);
+            }
+
+            @Override
+            public void cancel(String runKey) {
+                // 该用例不涉及真实进程
+            }
+        };
         GitService git = new GitService(failing,
             new CommandResolver(new ToolProperties(null, null, null)),
             new PomVersionReader(), TestProperties.at(home));

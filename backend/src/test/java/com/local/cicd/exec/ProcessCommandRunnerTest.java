@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -158,5 +160,58 @@ class ProcessCommandRunnerTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                 () -> new CommandSpec(List.of(), Path.of("."), Map.of(), Duration.ofSeconds(1)))
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void cancelKillsRunningProcessByRunKey() throws Exception {
+        CompletableFuture<CommandResult> future =
+            CompletableFuture.supplyAsync(() -> runner.run("build-7", slowSpec(), line -> { }));
+
+        assertThat(awaitRegistered(runner, "build-7")).isTrue();
+
+        runner.cancel("build-7");
+        CommandResult result = future.get(20, TimeUnit.SECONDS);
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.timedOut()).isFalse();
+    }
+
+    @Test
+    void cancelOfUnknownRunKeyIsNoOp() {
+        runner.cancel("never-started");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void runsBatchFileOnWindows() throws Exception {
+        Path script = Files.createTempFile("cicd-stub-", ".cmd");
+        Files.writeString(script, "@echo off\r\necho from-batch\r\nexit /b 0\r\n");
+
+        CommandResult result = runner.run(CommandSpec.of(Path.of("."), script.toString()), line -> { });
+
+        assertThat(result.success()).isTrue();
+        assertThat(result.output()).contains("from-batch");
+    }
+
+    private CommandSpec slowSpec() {
+        return (WINDOWS
+            ? CommandSpec.of(Path.of("."), "cmd.exe", "/c", "ping -n 20 127.0.0.1 >nul")
+            : CommandSpec.of(Path.of("."), "sh", "-c", "sleep 20"))
+            .withTimeout(Duration.ofMinutes(2));
+    }
+
+    private boolean awaitRegistered(ProcessCommandRunner runner, String runKey) {
+        for (int i = 0; i < 200; i++) {
+            if (runner.registeredProcesses() > 0) {
+                return true;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
     }
 }

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 
@@ -28,8 +29,43 @@ public class ProcessCommandRunner implements CommandRunner {
     private static final Duration POST_KILL_WAIT = Duration.ofSeconds(10);
     private static final Duration READER_JOIN_WAIT = Duration.ofSeconds(10);
 
+    /** runKey → 进程，供 cancel(runKey) 终止整棵进程树。 */
+    private final Map<String, Process> running = new ConcurrentHashMap<>();
+
     @Override
     public CommandResult run(CommandSpec spec, OutputSink sink) {
+        return execute(null, spec, sink);
+    }
+
+    @Override
+    public CommandResult run(String runKey, CommandSpec spec, OutputSink sink) {
+        return execute(runKey, spec, sink);
+    }
+
+    @Override
+    public void cancel(String runKey) {
+        if (runKey == null) {
+            return;
+        }
+        Process process = running.get(runKey);
+        if (process == null) {
+            return;
+        }
+        List<ProcessHandle> descendants = snapshotDescendants(process);
+        try {
+            killTree(process, descendants);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            forceKill(process, descendants);
+        }
+    }
+
+    /** 测试探针：当前登记的进程数（按 runKey 计）。 */
+    public int registeredProcesses() {
+        return running.size();
+    }
+
+    private CommandResult execute(String runKey, CommandSpec spec, OutputSink sink) {
         Instant start = Instant.now();
         Capture capture = new Capture();
 
@@ -55,6 +91,10 @@ public class ProcessCommandRunner implements CommandRunner {
             process = builder.start();
         } catch (Exception e) {
             throw new CommandExecutionException("命令启动失败: " + spec.describe(), e);
+        }
+
+        if (runKey != null) {
+            running.put(runKey, process);
         }
 
         Thread reader = new Thread(() -> pump(process, sink, capture),
@@ -90,6 +130,10 @@ public class ProcessCommandRunner implements CommandRunner {
                 descendants.isEmpty() ? snapshotDescendants(process) : descendants;
             forceKill(process, remaining);
             throw new CommandExecutionException("命令被中断: " + spec.describe(), null);
+        } finally {
+            if (runKey != null) {
+                running.remove(runKey, process);
+            }
         }
 
         return new CommandResult(exitCode, timedOut,
