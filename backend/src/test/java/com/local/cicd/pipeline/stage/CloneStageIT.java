@@ -83,6 +83,26 @@ class CloneStageIT extends AbstractIntegrationTest {
         }
     }
 
+    /** 契约 §9 的回归：只有 master 的仓库 + 项目未配 defaultBranch 时，必须回落到 master。 */
+    @Test
+    void fallsBackToMasterWhenProjectHasNoDefaultBranch() throws Exception {
+        try (GitFixture fixture = GitFixture.create("1.4.0", "master")) {
+            Project project = projectService.create(new ProjectRequest("Clone Master",
+                fixture.remote.toString(), null, null, null, null, null,
+                false, null, null, null, null, null, null, null, null, false, null));
+            Project loaded = projectService.get(project.getId());
+            ResolvedProjectSettings settings = settingsResolver.resolve(loaded, null);
+            BuildContext ctx = new BuildContext(4L, 1L, loaded, settings,
+                effectiveFactory.create(settings), null, null, new RecordingBuildLog());
+
+            StageResult result = stage.run(ctx);
+
+            assertThat(result.status()).isEqualTo(StageStatus.SUCCESS);
+            assertThat(ctx.getCommitSha()).isEqualTo(fixture.headSha());
+            assertThat(ctx.getWorkspace().resolve("pom.xml")).exists();
+        }
+    }
+
     @Test
     void failsFastWhenRepoIsUnreachable() throws Exception {
         Project project = projectService.create(new ProjectRequest("Clone Broken",

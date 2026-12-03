@@ -19,10 +19,16 @@ public final class GitFixture implements AutoCloseable {
     }
 
     public static GitFixture create(String pomVersion) throws IOException, InterruptedException {
+        return create(pomVersion, "main");
+    }
+
+    /** 只有指定分支的仓库，用来验证 main → master 的回落。 */
+    public static GitFixture create(String pomVersion, String branch)
+            throws IOException, InterruptedException {
         GitFixture fixture = new GitFixture(Files.createTempDirectory("cicd-git-"));
         fixture.exec(fixture.root, "git", "init", "--bare", fixture.remote.toString());
         fixture.exec(fixture.root, "git", "init", fixture.seed.toString());
-        fixture.exec(fixture.seed, "git", "symbolic-ref", "HEAD", "refs/heads/main");
+        fixture.exec(fixture.seed, "git", "symbolic-ref", "HEAD", "refs/heads/" + branch);
         Files.writeString(fixture.seed.resolve("pom.xml"), """
             <?xml version="1.0" encoding="UTF-8"?>
             <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -36,7 +42,7 @@ public final class GitFixture implements AutoCloseable {
         fixture.exec(fixture.seed, "git", "-c", "user.name=fixture",
             "-c", "user.email=fixture@local", "commit", "-m", "init fixture");
         fixture.exec(fixture.seed, "git", "remote", "add", "origin", fixture.remote.toString());
-        fixture.exec(fixture.seed, "git", "push", "-u", "origin", "main");
+        fixture.exec(fixture.seed, "git", "push", "-u", "origin", branch);
         return fixture;
     }
 

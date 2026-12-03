@@ -97,14 +97,24 @@ public class CloneStage implements Stage {
         ctx.getLog().line("git: " + probe.output().trim());
     }
 
+    /**
+     * 契约 §9：没有显式 commit / 分支时，必须把 {@code project.getDefaultBranch()} 的**原值**
+     * 交给 GitService（可能为 null），由它按 main → master 回落。
+     * 不能传已被默认成 main 的 {@code settings.branch()}，否则只有 master 的仓库永远克隆失败。
+     */
     private static String resolveRef(BuildContext ctx) {
-        if (ctx.getTriggerCommit() != null && !ctx.getTriggerCommit().isBlank()) {
-            return ctx.getTriggerCommit().trim();
+        return resolveRef(ctx.getTriggerCommit(), ctx.getTriggerBranch(),
+            ctx.getProject().getDefaultBranch());
+    }
+
+    static String resolveRef(String commit, String branch, String projectDefaultBranch) {
+        if (commit != null && !commit.isBlank()) {
+            return commit.trim();
         }
-        if (ctx.getTriggerBranch() != null && !ctx.getTriggerBranch().isBlank()) {
-            return ctx.getTriggerBranch().trim();
+        if (branch != null && !branch.isBlank()) {
+            return branch.trim();
         }
-        return ctx.getSettings().branch();
+        return projectDefaultBranch;
     }
 
     private void renderBuildOutputs(BuildContext ctx) {

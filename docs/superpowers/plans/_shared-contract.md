@@ -186,7 +186,7 @@ resources/db/migration/h2/V1__init_config.sql      ← 开发/测试
 | `RENDER_FAILED` | 400 | 配置渲染失败（M1 已有） |
 | `INVALID_PATH` | 400 | 路径越界（M1 已有） |
 | `BUILD_LOG_NOT_FOUND` | 404 | 日志文件不存在 |
-| `BUILD_NOT_TAGGED` | 409 | 该构建没有本地 tag，无法重推 |
+| `BUILD_NOT_TAGGED` | 409 | **已废弃（M6 起不再返回）**：重推 tag 改为永远 `200 {tag,status,message}`，没有 tag 时 `status=FAILED` |
 | `BUILD_STAGE_NOT_FOUND` | 404 | 阶段不存在 |
 | `VALIDATION_FAILED` | 400 | Bean Validation 失败；`message` 为 `字段 原因` 按字段名排序后用 `"; "` 连接 |
 | `MALFORMED_JSON` | 400 | 请求体无法解析 |
@@ -232,6 +232,8 @@ M3 负责把 `tag-timezone` 接入 `CicdProperties`（M1/M2 的构造是 `CicdPr
 - **敏感变量的读写在前后端之间必须显式**：GET 永远不返回敏感值（只回 `hasValue`），前端编辑时必须让用户重新输入；如果请求里 `value` 等于脱敏占位符 `********`，服务端必须拒绝 400 `SECRET_PLACEHOLDER_REJECTED`，绝不允许把占位符写进库。
 - **脱敏占位符是普通值，按各格式规则转义**：`.env` 里是 `SPRING_DATASOURCE_PASSWORD="********"`，YAML 里是 `password: '********'`（`*` 是别名符号，必须加引号），自定义模板里是 `********`。**不要**为了"看起来一致"去改渲染器的 `SAFE_VALUE` 或引号规则——YAML 侧无论如何都会加引号，改渲染器只会让序列化对真实值也变形。所有断言按上述实际形态写。
 - **显式分支不回落**：`GitService.prepareWorkspace` 的 `ref` 非空白时只接受它（`origin/{ref}` 或该 commit），找不到直接失败；只有 `ref` 为 null/空白才按 `main` → `master` 回落。调用方（M3 的 CloneStage）必须传 `project.getDefaultBranch()` 的**原值**（可能为 null），不要传已被默认成 `main` 的 `settings.branch()`，否则用户显式填的 `develop` 被删除后会被静默替换成 main。
+  - 落地方式：`build.branch` 仍是展示用的**已解析**分支（未指定时被默认成 `main`）；`BuildContextFactory` 在构造 `BuildContext` 时，若项目未配 `default_branch` 且该值就等于约定值，则把 `triggerBranch` 还原为 `null`，交给 `GitService` 做 main → master 回落。项目显式配置了 `default_branch` 时保留原值。
+  - 由此 Webhook 在项目未配 `default_branch` 时同时接受 `main` 与 `master`（与克隆回落一致）；配了就只认它。
 - **slug 是不可变身份键**：创建时由项目名生成并去重（`-2`、`-3`…），此后 `PUT /api/projects/{id}` 即使改 `name` 也不改 slug。`deploy/{slug}`、`repos/{slug}`、镜像路径都以 slug 为准，改名不得搬目录。前端把 slug 当只读字段展示，不要放进可编辑表单。
 - **slug 长度按 code point 计（上限 64）**，不是 UTF-16 单元。`Slug.from`/`withSuffix` 保证 `codePointCount(0, length) <= 64`；对含增补平面字符的字符串，Java `.length()` 可能为 128。下游不要用 `.length() <= 64` 或其他字节限制去二次校验。
 - **Docker 镜像名必须是 ASCII**（`[a-z0-9][a-z0-9._/-]*`）。项目 slug 允许中文（`订单服务`），所以当 `imageName` 为空、仓库也没有命名空间时，M4 不能直接拿 slug 当镜像名。规则：镜像名优先用 `imageName`；为空且 slug 含非 ASCII 时，M4 必须直接失败并提示"请为该项目的镜像名填写 ASCII 名称"，不要静默替换成拼音或哈希。M1 的解析预览应把这条作为可见告警。

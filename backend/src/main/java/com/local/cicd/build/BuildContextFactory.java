@@ -46,8 +46,27 @@ public class BuildContextFactory {
         FileBuildLog log = logFactory.open(project, build.getBuildNo());
 
         BuildContext context = new BuildContext(build.getId(), build.getBuildNo(), project,
-            settings, effective, build.getBranch(), build.getCommitSha(), log);
+            settings, effective,
+            triggerBranch(build.getBranch(), project.getDefaultBranch(), settings.branch()),
+            build.getCommitSha(), log);
         context.setPomVersion(build.getPomVersion());
         return new BuildExecution(context, log);
+    }
+
+    /**
+     * {@code build.branch} 是展示用的已解析分支（未指定时被默认成 main）。约定默认值不能当成
+     * 固定 ref 传给 GitService，否则「仓库只有 master」的情况永远克隆失败。项目显式配置了
+     * default_branch 时保留解析值；未配置且分支就是约定值时还原成 null，交给 main → master 回落。
+     */
+    static String triggerBranch(String buildBranch, String projectDefaultBranch, String resolvedBranch) {
+        if (buildBranch == null || buildBranch.isBlank()) {
+            return null;
+        }
+        String trimmed = buildBranch.trim();
+        boolean projectUnconfigured = projectDefaultBranch == null || projectDefaultBranch.isBlank();
+        if (projectUnconfigured && trimmed.equals(resolvedBranch)) {
+            return null;
+        }
+        return trimmed;
     }
 }
