@@ -19,7 +19,7 @@ class SchemaSmokeIT extends AbstractIntegrationTest {
         assertThat(tables).contains(
             "config_output", "git_credential", "project", "project_variable",
             "registry", "tag_sequence", "flyway_schema_history",
-            "build", "build_stage", "deploy_record", "webhook_delivery");
+            "build", "build_stage", "deploy_record", "webhook_delivery", "settings");
     }
 
     @Test

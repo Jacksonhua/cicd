@@ -36,7 +36,7 @@ class MigrationParityTest {
         assertThat(mysql.keySet()).containsExactlyInAnyOrder(
             "git_credential", "registry", "project", "project_variable",
             "config_output", "tag_sequence",
-            "build", "build_stage", "deploy_record", "webhook_delivery");
+            "build", "build_stage", "deploy_record", "webhook_delivery", "settings");
         assertThat(h2.keySet()).isEqualTo(mysql.keySet());
 
         mysql.forEach((table, columns) -> {
