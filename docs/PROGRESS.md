@@ -2,7 +2,7 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M5（待开始）** · 总进度：**36 / 58（62%）**
+最后更新：**2026-12-03** · 当前里程碑：**M5（进行中）** · 总进度：**36 / 58（62%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
 | M3 构建内核 | 已完成 | 10 / 10 | 237 | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
 | M4 镜像阶段 | 已完成 | 6 / 6 | 270 | Dockerfile 物化、docker build、login/push（stub 测试） |
-| M5 部署阶段 | 未开始 | 0 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
+| M5 部署阶段 | 进行中 | 0 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
 | M7 前端与交付 | 未开始 | 0 / 8 | — | React 控制台、SSE 日志、单 jar 发布与 nginx |
 
@@ -69,6 +69,18 @@
 | 4 | ImageStage（IMAGE 阶段） | 已完成 | `8bb0192` | 落 pipeline.stage（契约 §2）；探活在最前、build 成功才写 imageRef；StageContexts 按实际 8 参构造 |
 | 5 | PushStage（PUSH 阶段） | 已完成 | `0fa261a` | 未配置 registry 零调用 SKIPPED；login 失败不 push；push 失败抛异常阻塞部署且保留 imageRef |
 | 6 | 链路验收（IMAGE→PUSH） | 已完成 | `c18a20b` | 链路顺序 version→build→login→push；全量 270 用例全绿；密码未入 argv/日志；Linux 真实 docker 手工验证未做（本机无 daemon） |
+
+## M5 部署阶段 任务明细
+
+| # | 任务 | 状态 | 提交 | 备注 |
+|---|---|---|---|---|
+| 1 | 占位符抽取 + compose 解析 | 未开始 | `` |  |
+| 2 | compose 命令出口（config/up/ps） | 未开始 | `` |  |
+| 3 | DEPLOY 锚点配置落盘 | 未开始 | `` |  |
+| 4 | .env 生成与合并 | 未开始 | `` |  |
+| 5 | 部署目录一次写全 + PrepareStage | 未开始 | `` |  |
+| 6 | DeployStage（启动与状态快照） | 未开始 | `` |  |
+| 7 | 部署记录接口与历史镜像重部署 | 未开始 | `` |  |
 
 ## 如何验证
 

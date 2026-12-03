@@ -60,7 +60,7 @@
     <h1>CI/CD 项目进度<small>SELF-HOSTED PIPELINE · MILESTONE BOARD</small></h1>
     <div class="meta">
       最后更新 <b>2026-12-03</b><br>
-      当前里程碑 <b>M5（待开始）</b><br>
+      当前里程碑 <b>M5（进行中）</b><br>
       完成度 <b>36 / 58</b>
     </div>
   </div>
@@ -91,8 +91,8 @@
         <p>Dockerfile 物化、docker build、login/push（stub 测试）</p>
         <footer><span>任务 <b>6 / 6</b></span><span>测试 <b>270</b></span></footer>
       </article>
-      <article class="ms planned">
-        <header><span class="id">M5</span><b>部署阶段</b><span class="chip planned">未开始</span></header>
+      <article class="ms wip">
+        <header><span class="id">M5</span><b>部署阶段</b><span class="chip wip">进行中</span></header>
         <p>配置落盘、compose 校验与启动、部署记录与历史镜像重部署</p>
         <footer><span>任务 <b>0 / 7</b></span><span>测试 <b>—</b></span></footer>
       </article>
@@ -381,6 +381,61 @@
         <td>已完成</td>
         <td class="mono">c18a20b</td>
         <td class="note">链路顺序 version→build→login→push；全量 270 用例全绿；密码未入 argv/日志；Linux 真实 docker 手工验证未做（本机无 daemon）</td>
+      </tr>
+    </tbody>
+  </table>
+  <h2>M5 部署阶段 任务明细</h2>
+  <table>
+    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td class="name">占位符抽取 + compose 解析</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td class="name">compose 命令出口（config/up/ps）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td class="name">DEPLOY 锚点配置落盘</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td class="name">.env 生成与合并</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td class="name">部署目录一次写全 + PrepareStage</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td class="name">DeployStage（启动与状态快照）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">7</td>
+        <td class="name">部署记录接口与历史镜像重部署</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
       </tr>
     </tbody>
   </table>

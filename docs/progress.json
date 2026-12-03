@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M5（待开始）",
+  "currentMilestone": "M5（进行中）",
   "milestones": [
     {
       "id": "M1",
@@ -391,9 +391,60 @@
     {
       "id": "M5",
       "name": "部署阶段",
-      "status": "planned",
+      "status": "wip",
       "taskCount": 7,
-      "summary": "配置落盘、compose 校验与启动、部署记录与历史镜像重部署"
+      "summary": "配置落盘、compose 校验与启动、部署记录与历史镜像重部署",
+      "tasks": [
+        {
+          "id": 1,
+          "name": "占位符抽取 + compose 解析",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 2,
+          "name": "compose 命令出口（config/up/ps）",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 3,
+          "name": "DEPLOY 锚点配置落盘",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 4,
+          "name": ".env 生成与合并",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 5,
+          "name": "部署目录一次写全 + PrepareStage",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 6,
+          "name": "DeployStage（启动与状态快照）",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        },
+        {
+          "id": 7,
+          "name": "部署记录接口与历史镜像重部署",
+          "status": "planned",
+          "commits": [],
+          "note": ""
+        }
+      ]
     },
     {
       "id": "M6",
