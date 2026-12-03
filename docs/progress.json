@@ -507,9 +507,11 @@
         {
           "id": 5,
           "name": "日志与工作区保留清理",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "e4cc4b4"
+          ],
+          "note": "日志按 mtime 过期、活跃构建日志豁免；工作区按 buildNo 数值保留；非数字目录跳过；三道闸门拒绝 deploy"
         },
         {
           "id": 6,

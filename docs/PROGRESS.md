@@ -2,7 +2,7 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M6（进行中）** · 总进度：**48 / 58（83%）**
+最后更新：**2026-12-03** · 当前里程碑：**M6（进行中）** · 总进度：**49 / 58（84%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@
 | M3 构建内核 | 已完成 | 10 / 10 | 237 | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
 | M4 镜像阶段 | 已完成 | 6 / 6 | 270 | Dockerfile 物化、docker build、login/push（stub 测试） |
 | M5 部署阶段 | 已完成 | 7 / 7 | 322 | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
-| M6 Webhook 与运维 | 进行中 | 5 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
+| M6 Webhook 与运维 | 进行中 | 6 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
 | M7 前端与交付 | 未开始 | 0 / 8 | — | React 控制台、SSE 日志、单 jar 发布与 nginx |
 
 ## M1 配置域 任务明细
@@ -90,7 +90,7 @@
 | 2 | push 解析、投递去重与触发决策 | 已完成 | `31980a7` | 决策顺序 404→401→签名→非push→分支→去重→同commit已成功→已在跑；建单失败回滚去重记账；ignored 工厂改名 skipped 避免与访问器冲突 |
 | 3 | webhook 控制器与项目地址接口 | 已完成 | `941f91a` | byte[] 原始字节入口；空 body 补判空回 400；webhook 专属 advice 提最高优先级避免被全局 Exception 处理器抢走；GET 地址接口给 UI |
 | 4 | 重推 tag | 已完成 | `dc618e6` | 从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS |
-| 5 | 日志与工作区保留清理 | 未开始 | `` |  |
+| 5 | 日志与工作区保留清理 | 已完成 | `e4cc4b4` | 日志按 mtime 过期、活跃构建日志豁免；工作区按 buildNo 数值保留；非数字目录跳过；三道闸门拒绝 deploy |
 | 6 | 全局设置接口与 V3 迁移 | 已完成 | `f50ebac` | V3 settings 单行表（双份 DDL + 守卫加表）；stored>defaults>常量三级合成；PUT 全量替换；非法 URL/时区 400 |
 | 7 | 验收、nginx 运维文档 | 未开始 | `` |  |
 
