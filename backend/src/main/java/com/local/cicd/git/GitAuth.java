@@ -3,7 +3,9 @@ package com.local.cicd.git;
 import com.local.cicd.registry.CredentialType;
 
 /**
- * git 拉取凭据。{@code SSH_KEY} 在本阶段尚未实现写临时 key 的逻辑，按无凭据处理。
+ * git 拉取凭据。{@code SSH_KEY} 的 secret 是解密后的私钥，由 {@link SshKeyStore}
+ * 写进临时文件并通过 {@code core.sshCommand} 使用；{@code HTTPS_TOKEN} 走
+ * {@code http.extraHeader}。
  */
 public record GitAuth(CredentialType type, String username, String secret) {
 

@@ -124,7 +124,8 @@ class GitServiceTest {
     }
 
     @Test
-    void sshCredentialsProduceNoAuthArgs() {
+    void sshKeyDoesNotUseHttpAuthorizationHeader() {
+        // SSH 走 core.sshCommand 与临时 key 文件，authArgs 只负责 HTTPS 的 header
         assertThat(GitService.authArgs(
             new GitAuth(CredentialType.SSH_KEY, "git", "-----BEGIN KEY-----"))).isEmpty();
         assertThat(GitService.authArgs(null)).isEmpty();

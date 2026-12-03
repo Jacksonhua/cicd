@@ -38,6 +38,7 @@ public class GitService {
     private final CommandRunner runner;
     private final CommandResolver resolver;
     private final PomVersionReader pomVersionReader;
+    private final SshKeyStore sshKeys;
     private final Path home;
 
     public GitService(CommandRunner runner, CommandResolver resolver,
@@ -46,17 +47,29 @@ public class GitService {
         this.resolver = resolver;
         this.pomVersionReader = pomVersionReader;
         this.home = Path.of(properties.home()).toAbsolutePath().normalize();
+        this.sshKeys = new SshKeyStore(this.home);
     }
 
+    /**
+     * SSH 私钥只在整次拉取期间存在：clone --mirror、fetch 共用同一份临时文件，
+     * 方法返回或抛异常时立即删除。本地命令（clone --shared/checkout/rev-parse）不带鉴权参数。
+     */
     public CloneResult prepareWorkspace(long buildNo, String slug, String repoUrl,
                                         String ref, String modulePath, GitAuth auth) {
+        return sshKeys.withKey(auth,
+            key -> cloneWorkspace(buildNo, slug, repoUrl, ref, modulePath, auth, key));
+    }
+
+    private CloneResult cloneWorkspace(long buildNo, String slug, String repoUrl,
+                                       String ref, String modulePath, GitAuth auth,
+                                       SshKeyStore.SshKey key) {
         // slug 会参与目录删除，先用 PathGuard 钉在 home 内；越界统一表现为 GitException
         Path projectWorkspaces = inside(home.resolve("workspaces"), slug,
             "非法的项目标识: " + slug);
         Path mirrorRoot = inside(home.resolve("repos"), slug + ".git",
             "非法的项目标识: " + slug);
 
-        Path mirror = ensureMirror(mirrorRoot, slug, repoUrl, auth);
+        Path mirror = ensureMirror(mirrorRoot, slug, repoUrl, auth, key);
 
         Path workspace = inside(projectWorkspaces, String.valueOf(buildNo),
             "非法的构建号: " + buildNo);
@@ -111,18 +124,21 @@ public class GitService {
      * 截断到 2000 字符，避免 M3 拼出以冒号结尾的空警告。
      */
     public TagOutcome pushTagWithDetails(Path workspace, String tag, GitAuth auth) {
-        CommandResult result = runner.run(networkGit(workspace, auth,
-            "-C", workspace.toString(), "push", "origin", "--", "refs/tags/" + tag), line -> { });
-        if (result.success()) {
-            return new TagOutcome(tag, PushStatus.PUSHED, null);
-        }
-        String detail = tail(result.output(), 20, 2000);
-        String message = detail;
-        if (result.timedOut()) {
-            message = detail.isBlank() ? "命令超时"
-                : "命令超时" + System.lineSeparator() + detail;
-        }
-        return new TagOutcome(tag, PushStatus.FAILED, message);
+        return sshKeys.withKey(auth, key -> {
+            CommandResult result = runner.run(networkGit(workspace, auth, key,
+                "-C", workspace.toString(), "push", "origin", "--", "refs/tags/" + tag),
+                line -> { });
+            if (result.success()) {
+                return new TagOutcome(tag, PushStatus.PUSHED, null);
+            }
+            String detail = tail(result.output(), 20, 2000);
+            String message = detail;
+            if (result.timedOut()) {
+                message = detail.isBlank() ? "命令超时"
+                    : "命令超时" + System.lineSeparator() + detail;
+            }
+            return new TagOutcome(tag, PushStatus.FAILED, message);
+        });
     }
 
     /** 列出工作区本地 tag，按字典序排序。 */
@@ -140,6 +156,12 @@ public class GitService {
      */
     public PushStatus repushTag(String slug, String repoUrl, String tag, String commitSha,
                                 String message, GitAuth auth) {
+        return sshKeys.withKey(auth,
+            key -> doRepushTag(slug, repoUrl, tag, commitSha, message, auth, key));
+    }
+
+    private PushStatus doRepushTag(String slug, String repoUrl, String tag, String commitSha,
+                                   String message, GitAuth auth, SshKeyStore.SshKey key) {
         Path mirror = home.resolve("repos").resolve(slug + ".git");
         if (!Files.isDirectory(mirror)) {
             throw new GitException("本地镜像不存在，无法重推: " + slug);
@@ -148,11 +170,12 @@ public class GitService {
             if (commitSha == null || commitSha.isBlank()) {
                 throw new GitException("镜像与构建记录里都找不到 tag " + tag + " 对应的提交");
             }
-            exec(gitDirSpec(mirror, auth, "tag", "-a", tag, commitSha, "-m", message),
+            // 本地建 tag 不联网，不带任何凭据参数
+            exec(gitDirSpec(mirror, "tag", "-a", tag, commitSha, "-m", message),
                 "在镜像里重建 tag 失败: " + tag);
         }
         CommandResult result = runner.run(
-            gitDirSpec(mirror, auth, "push", repoUrl, "refs/tags/" + tag), line -> { });
+            networkGitDir(mirror, auth, key, "push", repoUrl, "refs/tags/" + tag), line -> { });
         if (result.success()) {
             return PushStatus.PUSHED;
         }
@@ -168,10 +191,20 @@ public class GitService {
     }
 
     /** git 全局参数顺序：-c 必须在子命令之前；--git-dir 让裸镜像仓库可直接操作。 */
-    private CommandSpec gitDirSpec(Path mirror, GitAuth auth, String... args) {
+    private CommandSpec gitDirSpec(Path mirror, String... args) {
+        return gitDirSpec(mirror, List.of(), args);
+    }
+
+    /** 联网的镜像命令（repush 的 push）额外带鉴权参数，其余与 {@link #gitDirSpec} 一致。 */
+    private CommandSpec networkGitDir(Path mirror, GitAuth auth, SshKeyStore.SshKey key,
+                                      String... args) {
+        return gitDirSpec(mirror, networkAuthArgs(auth, key), args);
+    }
+
+    private CommandSpec gitDirSpec(Path mirror, List<String> authArgs, String... args) {
         List<String> argv = new ArrayList<>();
         argv.add(resolver.git());
-        argv.addAll(authArgs(auth));
+        argv.addAll(authArgs);
         argv.add("-c");
         argv.add("user.name=cicd");
         argv.add("-c");
@@ -182,21 +215,22 @@ public class GitService {
         return new CommandSpec(argv, home, Map.of(), PUSH_TIMEOUT);
     }
 
-    private Path ensureMirror(Path mirror, String slug, String repoUrl, GitAuth auth) {
+    private Path ensureMirror(Path mirror, String slug, String repoUrl, GitAuth auth,
+                              SshKeyStore.SshKey key) {
         // 半途失败的镜像目录不可用，只有 HEAD 存在才算可用镜像
         boolean existed = Files.isRegularFile(mirror.resolve("HEAD"));
         if (!existed) {
             // 清掉半成品，否则残留目录会让后续每次构建都在 clone 处失败
             deleteRecursively(mirror);
             createDirectories(mirror.getParent());
-            exec(networkGit(home, auth, "clone", "--mirror", repoUrl, mirror.toString()),
+            exec(networkGit(home, auth, key, "clone", "--mirror", repoUrl, mirror.toString()),
                 "镜像仓库克隆失败: " + slug);
         }
         // 镜像仓库同样不落 userinfo；repoUrl 变更时也靠这一步同步
         exec(git(mirror, "remote", "set-url", "origin", stripUserInfo(repoUrl)),
             "重设镜像 origin 失败: " + slug);
         if (existed) {
-            exec(networkGit(mirror, auth, "fetch", "--prune", "--tags", "origin"),
+            exec(networkGit(mirror, auth, key, "fetch", "--prune", "--tags", "origin"),
                 "更新镜像仓库失败: " + slug);
         }
         return mirror;
@@ -233,12 +267,37 @@ public class GitService {
     }
 
     /** 联网命令（clone --mirror、fetch、push）才带鉴权参数。 */
-    private CommandSpec networkGit(Path workDir, GitAuth auth, String... args) {
+    private CommandSpec networkGit(Path workDir, GitAuth auth, SshKeyStore.SshKey key,
+                                   String... args) {
         List<String> argv = new ArrayList<>();
         argv.add(resolver.git());
-        argv.addAll(authArgs(auth));
+        argv.addAll(networkAuthArgs(auth, key));
         argv.addAll(List.of(args));
         return new CommandSpec(argv, workDir, Map.of(), GIT_TIMEOUT);
+    }
+
+    /**
+     * 联网命令的凭据参数：HTTPS 走 {@code http.extraHeader}；SSH 只给 key 文件路径，
+     * 私钥内容永远不会出现在 argv 里。本地命令不调用这里，因此不会误带凭据。
+     */
+    private static List<String> networkAuthArgs(GitAuth auth, SshKeyStore.SshKey key) {
+        List<String> args = new ArrayList<>(authArgs(auth));
+        if (key != null && key.present()) {
+            args.add("-c");
+            args.add("core.sshCommand=" + sshCommand(key.privateKey(), key.knownHosts()));
+        }
+        return args;
+    }
+
+    /**
+     * {@code core.sshCommand} 由 git 交给 shell 执行，路径可能含空格，必须加引号。
+     * known_hosts 用 TOFU：首次连接记录 host key，之后按记录校验。
+     */
+    static String sshCommand(Path privateKey, Path knownHosts) {
+        return "ssh -i \"" + privateKey + "\""
+            + " -o IdentitiesOnly=yes"
+            + " -o StrictHostKeyChecking=accept-new"
+            + " -o UserKnownHostsFile=\"" + knownHosts + "\"";
     }
 
     /** 本地命令（clone --shared、checkout、rev-parse…），不带鉴权参数。 */

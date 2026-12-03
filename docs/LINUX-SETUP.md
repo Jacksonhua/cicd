@@ -108,19 +108,25 @@ timedatectl set-timezone Asia/Shanghai
 umask 027
 ```
 
-真正的修复在 M5（`.env`、私钥写 600）。
+真正的修复在 M5（`.env` 写 600）；SSH 临时私钥由应用自己写成 600 并在用完后删除。
 
 ## 10. 已知 Linux 缺口
 
 | 缺口 | 现状 | 何时补 |
 |---|---|---|
-| `SSH_AUTH_SOCK` / `GIT_SSH_COMMAND` 不在环境白名单 | ssh-agent 的仓库连不上 | M3 接 SSH 凭据前 |
-| SSH 凭据未实现 | 只能 HTTPS token | M3 |
 | 自定义构建命令的 `sh -c` 未实现 | 只有默认 argv 路径 | M3 |
-| 文件权限 600 未实现 | `.env` 默认 644 | M5 |
+| 文件权限 600 未实现 | `.env` 默认 644（SSH 临时私钥已是 600） | M5 |
 | tag 时区硬编码 | 见第 8 条 | M3 |
 
-M3 之前，私有仓库请用 **HTTPS + token**，不要用 SSH。
+私有仓库支持 **HTTPS + token** 与 **SSH key**。SSH 凭据的用法：
+
+1. 在「设置 → 凭据」新建 `SSH_KEY`，`secret` 填私钥全文（PEM/OpenSSH 格式），不要带口令
+2. 仓库地址用 `git@host:org/repo.git` 或 `ssh://git@host/org/repo.git`，用户名来自 URL
+3. 私钥由应用解密后写到 `{CICD_HOME}/tmp/ssh/{uuid}.key`，POSIX 权限 600，命令结束（含失败）立即删除
+4. host key 采用 TOFU：首次连接自动记录到 `{CICD_HOME}/ssh/known_hosts`，之后按记录校验。运行应用的部署用户需要对这两个目录有写权限
+5. 带口令的私钥会被直接拒绝（无 agent 时可读地报错，不会挂起）；请使用无口令 key 或先在主机上配置 ssh-agent
+
+HTTPS 仍走 `http.extraHeader`，凭据对同机进程可见；条件允许时优先用 SSH key。
 
 ## 11. 工具链脚本
 
