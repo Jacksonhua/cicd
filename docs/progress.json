@@ -434,9 +434,11 @@
         {
           "id": 5,
           "name": "部署目录一次写全 + PrepareStage",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "b21aa5f"
+          ],
+          "note": "实体从 build 移到 deploy（原占位类无人用，双实体映射会炸）；消息列 4000、快照 TEXT 对齐 V2；PrepareStage 在 pipeline.stage"
         },
         {
           "id": 6,
