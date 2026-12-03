@@ -83,8 +83,8 @@ tag = v{pomVersion}-{YYMMDD}-{NN}     例: v1.2.0-261201-01
 - **不做登录**：部署在 nginx 后，由前置统一认证负责
 - 因此 webhook 路径必须绕过该认证，靠自身 token / GitHub HMAC 验签 + 分支过滤 + 提交去重
 - 但 DB 里的 git 凭证、registry 密码、敏感变量必须 AES-GCM 加密存储，密钥来自配置或环境变量，**不要因为"内网"就明文**
-- **SSH 凭据已生效**：私钥解密后只写到 `{CICD_HOME}/tmp/ssh/{uuid}.key`（POSIX 600，Windows 跳过权限设置），命令结束（含失败）立即删除；只把文件路径通过 `core.sshCommand` 交给联网命令，私钥内容不进入 argv、日志或异常。host key 为 TOFU，固定使用 `{CICD_HOME}/ssh/known_hosts`
-- 带口令的私钥暂不支持（无 agent 会卡 stdin），检测到 `ENCRYPTED` 直接拒绝，提示使用 ssh-agent 或去掉口令
+- **SSH 凭据已生效**：私钥解密后只写到 `{CICD_HOME}/tmp/ssh/{uuid}.key`（目录 700、文件创建即 600，Windows 跳过权限设置），命令结束（含失败）立即删除，崩溃遗留按 2 小时 mtime 清理；只把文件路径通过 `core.sshCommand` 交给联网命令，私钥内容不进入 argv、日志或异常。host key 为 TOFU，固定使用 `{CICD_HOME}/ssh/known_hosts`（需 OpenSSH 7.6+）
+- 带口令的私钥暂不支持（无 agent 会卡 stdin）：旧 PEM 的 `ENCRYPTED` 与 OpenSSH 新格式载荷里的 `ciphername != none` 都会在落盘前拒绝，提示使用 ssh-agent 或去掉口令
 - 部署记录保存渲染后配置快照（敏感值脱敏），用于回溯
 
 ## 日志

@@ -122,23 +122,32 @@ public class GitService {
      * 推送 tag 并带回失败原因，供 M3 在 WARNING 里展示。
      * 成功时 message 为 null；超时至少给出「命令超时」；其余失败取脱敏输出的最后 20 行，
      * 截断到 2000 字符，避免 M3 拼出以冒号结尾的空警告。
+     *
+     * <p>凭据准备失败（例如带口令私钥被拒）同样降级为 {@link PushStatus#FAILED}：
+     * tag 推送失败不得抛出异常、阻塞构建。
      */
     public TagOutcome pushTagWithDetails(Path workspace, String tag, GitAuth auth) {
-        return sshKeys.withKey(auth, key -> {
-            CommandResult result = runner.run(networkGit(workspace, auth, key,
-                "-C", workspace.toString(), "push", "origin", "--", "refs/tags/" + tag),
-                line -> { });
-            if (result.success()) {
-                return new TagOutcome(tag, PushStatus.PUSHED, null);
-            }
-            String detail = tail(result.output(), 20, 2000);
-            String message = detail;
-            if (result.timedOut()) {
-                message = detail.isBlank() ? "命令超时"
-                    : "命令超时" + System.lineSeparator() + detail;
-            }
-            return new TagOutcome(tag, PushStatus.FAILED, message);
-        });
+        try {
+            return sshKeys.withKey(auth, key -> {
+                CommandResult result = runner.run(networkGit(workspace, auth, key,
+                    "-C", workspace.toString(), "push", "origin", "--", "refs/tags/" + tag),
+                    line -> { });
+                if (result.success()) {
+                    return new TagOutcome(tag, PushStatus.PUSHED, null);
+                }
+                String detail = tail(result.output(), 20, 2000);
+                String message = detail;
+                if (result.timedOut()) {
+                    message = detail.isBlank() ? "命令超时"
+                        : "命令超时" + System.lineSeparator() + detail;
+                }
+                return new TagOutcome(tag, PushStatus.FAILED, message);
+            });
+        } catch (GitException e) {
+            String detail = e.getMessage() == null || e.getMessage().isBlank()
+                ? "凭据准备失败" : e.getMessage();
+            return new TagOutcome(tag, PushStatus.FAILED, detail);
+        }
     }
 
     /** 列出工作区本地 tag，按字典序排序。 */
@@ -290,14 +299,19 @@ public class GitService {
     }
 
     /**
-     * {@code core.sshCommand} 由 git 交给 shell 执行，路径可能含空格，必须加引号。
-     * known_hosts 用 TOFU：首次连接记录 host key，之后按记录校验。
+     * {@code core.sshCommand} 由 git 交给 shell 执行，路径可能含空格，必须用 POSIX
+     * 单引号包裹（内部单引号替换为 {@code '\''}）。known_hosts 用 TOFU：首次连接
+     * 记录 host key，之后按记录校验（OpenSSH 7.6+ 的 accept-new）。
      */
     static String sshCommand(Path privateKey, Path knownHosts) {
-        return "ssh -i \"" + privateKey + "\""
+        return "ssh -i " + shellQuote(privateKey.toString())
             + " -o IdentitiesOnly=yes"
             + " -o StrictHostKeyChecking=accept-new"
-            + " -o UserKnownHostsFile=\"" + knownHosts + "\"";
+            + " -o UserKnownHostsFile=" + shellQuote(knownHosts.toString());
+    }
+
+    static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
     }
 
     /** 本地命令（clone --shared、checkout、rev-parse…），不带鉴权参数。 */

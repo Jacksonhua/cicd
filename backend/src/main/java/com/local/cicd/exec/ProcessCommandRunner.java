@@ -21,7 +21,8 @@ public class ProcessCommandRunner implements CommandRunner {
         "PATH", "PATHEXT", "SystemRoot", "windir", "SystemDrive",
         "TEMP", "TMP", "HOME", "USERPROFILE",
         "JAVA_HOME", "MAVEN_OPTS",
-        "DOCKER_HOST", "DOCKER_CONFIG", "LANG", "LC_ALL");
+        "DOCKER_HOST", "DOCKER_CONFIG", "LANG", "LC_ALL",
+        "SSH_AUTH_SOCK");
 
     private static final int MAX_CAPTURE_CHARS = 256 * 1024;
     private static final Duration GRACEFUL_KILL_WAIT = Duration.ofSeconds(5);

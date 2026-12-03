@@ -1,7 +1,6 @@
 package com.local.cicd.git;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.local.cicd.exec.CommandResolver;
 import com.local.cicd.exec.CommandResult;
@@ -12,11 +11,13 @@ import com.local.cicd.exec.ToolProperties;
 import com.local.cicd.registry.CredentialType;
 import com.local.cicd.support.TestProperties;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,7 +32,7 @@ class GitServiceSshAuthTest {
         -----END OPENSSH PRIVATE KEY-----
         """;
 
-    private static final Pattern KEY_IN_COMMAND = Pattern.compile("-i \"([^\"]+)\"");
+    private static final Pattern KEY_IN_COMMAND = Pattern.compile("-i '([^']+)'");
 
     @Test
     void sshKeyIsPassedToNetworkCommandsAsTemporaryFile() throws Exception {
@@ -48,11 +49,11 @@ class GitServiceSshAuthTest {
         CommandSpec spec = runner.specs.get(0);
         String sshCommand = sshCommandArgument(spec);
 
-        assertThat(sshCommand).startsWith("core.sshCommand=ssh -i \"");
+        assertThat(sshCommand).startsWith("core.sshCommand=ssh -i '");
         assertThat(sshCommand).contains("-o IdentitiesOnly=yes");
         assertThat(sshCommand).contains("-o StrictHostKeyChecking=accept-new");
-        assertThat(sshCommand).contains("UserKnownHostsFile=\""
-            + home.resolve("ssh/known_hosts") + "\"");
+        assertThat(sshCommand).contains("UserKnownHostsFile='"
+            + home.resolve("ssh/known_hosts") + "'");
 
         // 执行期间临时文件存在且内容就是私钥；命令结束后立即删除
         assertThat(runner.keyPaths).hasSize(1);
@@ -122,25 +123,48 @@ class GitServiceSshAuthTest {
     }
 
     @Test
-    void passphraseProtectedKeyFailsBeforeRunningAnyCommand() throws Exception {
+    void passphraseProtectedKeyFailsTagPushAsWarning() throws Exception {
         Path home = Files.createTempDirectory("cicd-home-");
         Path workspace = Files.createTempDirectory("cicd-ws-");
         RecordingRunner runner = new RecordingRunner(false);
         GitService git = service(home, runner);
-        String encrypted = """
-            -----BEGIN RSA PRIVATE KEY-----
-            Proc-Type: 4,ENCRYPTED
-            -----END RSA PRIVATE KEY-----
-            """;
 
-        assertThatThrownBy(() -> git.pushTagWithDetails(workspace, "v1",
-            new GitAuth(CredentialType.SSH_KEY, "git", encrypted)))
-            .isInstanceOf(GitException.class)
-            .hasMessageContaining("暂不支持带口令的私钥")
-            .hasMessageContaining("ssh-agent");
+        TagOutcome outcome = git.pushTagWithDetails(workspace, "v1",
+            new GitAuth(CredentialType.SSH_KEY, "git", openSshKey("aes256-ctr")));
 
+        // tag 推送失败只能降级为 WARNING，绝不能把凭据异常抛给调用方
+        assertThat(outcome.status()).isEqualTo(PushStatus.FAILED);
+        assertThat(outcome.message()).contains("私钥带口令").contains("ssh-agent");
         assertThat(runner.specs).isEmpty();
         assertThat(home.resolve("tmp")).doesNotExist();
+    }
+
+    @Test
+    void sshKeyPathWithSpacesIsQuotedInArgv() throws Exception {
+        Path home = Files.createTempDirectory("cicd-home-").resolve("cicd home");
+        Path workspace = Files.createTempDirectory("cicd-ws-");
+        RecordingRunner runner = new RecordingRunner(false);
+        GitService git = service(home, runner);
+
+        git.pushTagWithDetails(workspace, "v1",
+            new GitAuth(CredentialType.SSH_KEY, "git", SECRET));
+
+        String sshCommand = sshCommandArgument(runner.specs.get(0));
+        Path keyPath = runner.keyPaths.get(0);
+        assertThat(keyPath.toString()).contains("cicd home");
+        assertThat(sshCommand).contains("-i '" + keyPath + "'");
+        assertThat(sshCommand).contains("UserKnownHostsFile='" + home.resolve("ssh/known_hosts") + "'");
+        assertThat(sshCommand).doesNotContain("-i \"");
+    }
+
+    @Test
+    void shellQuoteEscapesApostrophes() {
+        String command = GitService.sshCommand(
+            Path.of("keys", "it's.key"), Path.of("known hosts", "known_hosts"));
+
+        assertThat(command).contains("-i '");
+        assertThat(command).contains("it'\\''s.key");
+        assertThat(command).contains("UserKnownHostsFile='known hosts");
     }
 
     private static boolean hasCredentials(String arg) {
@@ -158,6 +182,18 @@ class GitServiceSshAuthTest {
         return new GitService(runner,
             new CommandResolver(new ToolProperties(null, null, null)),
             new PomVersionReader(), TestProperties.at(home));
+    }
+
+    /** 手工构造 OpenSSH 私钥载荷（magic + ciphername），用于不带 ENCRYPTED 字样的加密 key。 */
+    private static String openSshKey(String cipherName) {
+        byte[] magic = "openssh-key-v1\0".getBytes(StandardCharsets.US_ASCII);
+        byte[] name = cipherName.getBytes(StandardCharsets.US_ASCII);
+        ByteBuffer payload = ByteBuffer.allocate(magic.length + 4 + name.length);
+        payload.put(magic).putInt(name.length).put(name);
+        String base64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+            .encodeToString(payload.array());
+        return "-----BEGIN OPENSSH PRIVATE KEY-----\n" + base64
+            + "\n-----END OPENSSH PRIVATE KEY-----\n";
     }
 
     private static final class RecordingRunner implements CommandRunner {

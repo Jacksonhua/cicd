@@ -50,7 +50,10 @@ M1 只管理配置数据，M2 才开始真正碰机器。现在平台具备：
 5. **retag 语义**：只能对已终态且成功的构建重推，并使用独立工作区，避免删除正在使用的工作区。
 6. **`error_message` 落库前需脱敏**：日志 sink 的脱敏不覆盖结构化字段。
 7. **`repoUrl` 内嵌凭据应在建项目时拒绝**，或转存为凭据；否则首次构建成功、后续 fetch 失败。
-8. **SSH 凭据已生效（里程碑后修复，不再受限）**：`SSH_KEY` 不再等同无凭据。私钥写入 `{CICD_HOME}/tmp/ssh/{uuid}.key`（POSIX 600），联网命令结束即删；`core.sshCommand` 只携带该临时文件与 `{CICD_HOME}/ssh/known_hosts`（TOFU）。带口令的私钥会被拒绝。此处保留条目仅作历史记录，M3 无需再补。
+
+## 里程碑后修复
+
+- **SSH 凭据已生效**：`SSH_KEY` 不再等同无凭据。私钥写入 `{CICD_HOME}/tmp/ssh/{uuid}.key`（目录 700、文件创建即 600），联网命令结束（含失败）即删；`core.sshCommand` 只携带该临时文件与 `{CICD_HOME}/ssh/known_hosts`（TOFU，需 OpenSSH 7.6+）。崩溃遗留 key 按 2 小时 mtime 清理；带口令的旧 PEM 与 OpenSSH 新格式私钥都会在落盘前被拒绝。原「M3 前必须处理」条目已关闭。
 
 ## 如何验证
 
