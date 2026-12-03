@@ -352,9 +352,11 @@
         {
           "id": 3,
           "name": "Dockerfile 物化（REPO/OVERRIDE）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "92fe408"
+          ],
+          "note": "REPO 缺失给出 OVERRIDE 提示；OVERRIDE 统一 LF 写入；路径越界走 PathGuard INVALID_PATH"
         },
         {
           "id": 4,

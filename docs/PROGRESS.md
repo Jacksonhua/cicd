@@ -2,14 +2,14 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M4（进行中）** · 总进度：**32 / 58（55%）**
+最后更新：**2026-12-03** · 当前里程碑：**M4（进行中）** · 总进度：**33 / 58（57%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
 | M1 配置域 | 已完成 | 13 / 13 | 103 | 项目、变量（加密）、四种配置渲染、解析预览、凭证与镜像仓库 |
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
 | M3 构建内核 | 已完成 | 10 / 10 | 237 | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
-| M4 镜像阶段 | 进行中 | 2 / 6 | — | Dockerfile 物化、docker build、login/push（stub 测试） |
+| M4 镜像阶段 | 进行中 | 3 / 6 | — | Dockerfile 物化、docker build、login/push（stub 测试） |
 | M5 部署阶段 | 未开始 | 0 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
 | M7 前端与交付 | 未开始 | 0 / 8 | — | React 控制台、SSE 日志、单 jar 发布与 nginx |
@@ -65,7 +65,7 @@
 |---|---|---|---|---|
 | 1 | stdin 支持与 docker stub 夹具 | 已完成 | `60db054` | CommandSpec 增量加 stdin 组件（保留 maskText/describe/toString）；ProcessCommandRunner 显式接管并总是关闭 stdin；DockerStub 双脚本夹具 |
 | 2 | DockerService（探活/build/login/push） | 已完成 | `3e39787` | 探活查 Server 版本、build/login/push 全走 argv；密码仅 stdin；失败带退出码与末 50 行 |
-| 3 | Dockerfile 物化（REPO/OVERRIDE） | 未开始 | `` |  |
+| 3 | Dockerfile 物化（REPO/OVERRIDE） | 已完成 | `92fe408` | REPO 缺失给出 OVERRIDE 提示；OVERRIDE 统一 LF 写入；路径越界走 PathGuard INVALID_PATH |
 | 4 | ImageStage（IMAGE 阶段） | 未开始 | `` |  |
 | 5 | PushStage（PUSH 阶段） | 未开始 | `` |  |
 | 6 | 链路验收（IMAGE→PUSH） | 未开始 | `` |  |
