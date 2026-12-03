@@ -489,9 +489,11 @@
         {
           "id": 3,
           "name": "webhook 控制器与项目地址接口",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "941f91a"
+          ],
+          "note": "byte[] 原始字节入口；空 body 补判空回 400；webhook 专属 advice 提最高优先级避免被全局 Exception 处理器抢走；GET 地址接口给 UI"
         },
         {
           "id": 4,
