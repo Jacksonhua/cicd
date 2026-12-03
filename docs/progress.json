@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M6（进行中）",
+  "currentMilestone": "M7（待开始）",
   "milestones": [
     {
       "id": "M1",
@@ -464,7 +464,7 @@
     {
       "id": "M6",
       "name": "Webhook 与运维",
-      "status": "wip",
+      "status": "done",
       "taskCount": 7,
       "summary": "签名验签、投递去重、重推 tag、清理策略、全局设置",
       "tasks": [
@@ -525,11 +525,14 @@
         {
           "id": 7,
           "name": "验收、nginx 运维文档",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "c005718"
+          ],
+          "note": "nginx 免认证/关闭访问日志/限流文档 + 18 条验收清单 + 已知限制；全量 388 用例全绿"
         }
-      ]
+      ],
+      "tests": 388
     },
     {
       "id": "M7",
