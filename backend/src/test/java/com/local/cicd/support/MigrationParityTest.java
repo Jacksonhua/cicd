@@ -35,7 +35,8 @@ class MigrationParityTest {
         // 守卫必须先在"看得见"的前提下才可信：解析不到 = 直接失败，而不是空集合互相相等
         assertThat(mysql.keySet()).containsExactlyInAnyOrder(
             "git_credential", "registry", "project", "project_variable",
-            "config_output", "tag_sequence");
+            "config_output", "tag_sequence",
+            "build", "build_stage", "deploy_record", "webhook_delivery");
         assertThat(h2.keySet()).isEqualTo(mysql.keySet());
 
         mysql.forEach((table, columns) -> {
