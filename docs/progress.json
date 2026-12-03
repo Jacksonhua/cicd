@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M4（进行中）",
+  "currentMilestone": "M5（待开始）",
   "milestones": [
     {
       "id": "M1",
@@ -327,7 +327,7 @@
     {
       "id": "M4",
       "name": "镜像阶段",
-      "status": "wip",
+      "status": "done",
       "taskCount": 6,
       "summary": "Dockerfile 物化、docker build、login/push（stub 测试）",
       "tasks": [
@@ -379,11 +379,14 @@
         {
           "id": 6,
           "name": "链路验收（IMAGE→PUSH）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "c18a20b"
+          ],
+          "note": "链路顺序 version→build→login→push；全量 270 用例全绿；密码未入 argv/日志；Linux 真实 docker 手工验证未做（本机无 daemon）"
         }
-      ]
+      ],
+      "tests": 270
     },
     {
       "id": "M5",
