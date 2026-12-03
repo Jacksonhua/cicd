@@ -44,4 +44,32 @@ class PathGuardTest {
         assertThatThrownBy(() -> PathGuard.resolveInside(base, "  "))
             .isInstanceOf(ApiException.class);
     }
+
+    @Test
+    void requireInsideAcceptsAbsoluteChildAndRejectsEverythingElse() {
+        Path root = Path.of("/srv/cicd").toAbsolutePath();
+
+        assertThat(PathGuard.isInside(root, root.resolve("logs/demo/1.log"))).isTrue();
+        assertThat(PathGuard.isInside(root, root)).isFalse();
+        assertThat(PathGuard.isInside(root, root.resolve("../etc/passwd"))).isFalse();
+        assertThat(PathGuard.requireInside(root, root.resolve("logs/demo/1.log")))
+            .isEqualTo(root.resolve("logs/demo/1.log"));
+    }
+
+    @Test
+    void requireInsideRejectsTheBaseDirectoryItself() {
+        Path root = Path.of("/srv/cicd").toAbsolutePath();
+
+        assertThatThrownBy(() -> PathGuard.requireInside(root, root))
+            .isInstanceOf(ApiException.class)
+            .hasMessageContaining("越界");
+    }
+
+    @Test
+    void requireInsideRejectsSiblingWithSharedPrefix() {
+        Path root = Path.of("/srv/cicd").toAbsolutePath();
+
+        assertThatThrownBy(() -> PathGuard.requireInside(root, Path.of("/srv/cicd-backup/x")))
+            .isInstanceOf(ApiException.class);
+    }
 }
