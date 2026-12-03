@@ -60,14 +60,14 @@
     <h1>CI/CD 项目进度<small>SELF-HOSTED PIPELINE · MILESTONE BOARD</small></h1>
     <div class="meta">
       最后更新 <b>2026-12-03</b><br>
-      当前里程碑 <b>M5（进行中）</b><br>
-      完成度 <b>42 / 58</b>
+      当前里程碑 <b>M6（待开始）</b><br>
+      完成度 <b>43 / 58</b>
     </div>
   </div>
 
   <div class="overall">
-    <div class="line"><span>OVERALL</span><span>72%</span></div>
-    <div class="bar"><i style="width:72%"></i></div>
+    <div class="line"><span>OVERALL</span><span>74%</span></div>
+    <div class="bar"><i style="width:74%"></i></div>
   </div>
 
   <div class="msgrid">
@@ -91,10 +91,10 @@
         <p>Dockerfile 物化、docker build、login/push（stub 测试）</p>
         <footer><span>任务 <b>6 / 6</b></span><span>测试 <b>270</b></span></footer>
       </article>
-      <article class="ms wip">
-        <header><span class="id">M5</span><b>部署阶段</b><span class="chip wip">进行中</span></header>
+      <article class="ms done">
+        <header><span class="id">M5</span><b>部署阶段</b><span class="chip done">已完成</span></header>
         <p>配置落盘、compose 校验与启动、部署记录与历史镜像重部署</p>
-        <footer><span>任务 <b>6 / 7</b></span><span>测试 <b>—</b></span></footer>
+        <footer><span>任务 <b>7 / 7</b></span><span>测试 <b>322</b></span></footer>
       </article>
       <article class="ms planned">
         <header><span class="id">M6</span><b>Webhook 与运维</b><span class="chip planned">未开始</span></header>
@@ -433,9 +433,9 @@
       <tr>
         <td class="num">7</td>
         <td class="name">部署记录接口与历史镜像重部署</td>
-        <td>未开始</td>
-        <td class="mono"></td>
-        <td class="note"></td>
+        <td>已完成</td>
+        <td class="mono">9db2683</td>
+        <td class="note">重部署只重写部署目录+config -q+up，不产新 build/tag；未知/他人 build 404、无镜像 409；列表不返回快照正文</td>
       </tr>
     </tbody>
   </table>

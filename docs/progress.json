@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M5（进行中）",
+  "currentMilestone": "M6（待开始）",
   "milestones": [
     {
       "id": "M1",
@@ -391,7 +391,7 @@
     {
       "id": "M5",
       "name": "部署阶段",
-      "status": "wip",
+      "status": "done",
       "taskCount": 7,
       "summary": "配置落盘、compose 校验与启动、部署记录与历史镜像重部署",
       "tasks": [
@@ -452,11 +452,14 @@
         {
           "id": 7,
           "name": "部署记录接口与历史镜像重部署",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "9db2683"
+          ],
+          "note": "重部署只重写部署目录+config -q+up，不产新 build/tag；未知/他人 build 404、无镜像 409；列表不返回快照正文"
         }
-      ]
+      ],
+      "tests": 322
     },
     {
       "id": "M6",
