@@ -59,15 +59,15 @@
   <div class="top">
     <h1>CI/CD 项目进度<small>SELF-HOSTED PIPELINE · MILESTONE BOARD</small></h1>
     <div class="meta">
-      最后更新 <b>2026-12-02</b><br>
-      当前里程碑 <b>M3（待开始）</b><br>
-      完成度 <b>20 / 58</b>
+      最后更新 <b>2026-12-03</b><br>
+      当前里程碑 <b>M3（进行中）</b><br>
+      完成度 <b>22 / 58</b>
     </div>
   </div>
 
   <div class="overall">
-    <div class="line"><span>OVERALL</span><span>34%</span></div>
-    <div class="bar"><i style="width:34%"></i></div>
+    <div class="line"><span>OVERALL</span><span>38%</span></div>
+    <div class="bar"><i style="width:38%"></i></div>
   </div>
 
   <div class="msgrid">
@@ -81,10 +81,10 @@
         <p>进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送</p>
         <footer><span>任务 <b>7 / 7</b></span><span>测试 <b>—</b></span></footer>
       </article>
-      <article class="ms planned">
-        <header><span class="id">M3</span><b>构建内核</b><span class="chip planned">未开始</span></header>
+      <article class="ms wip">
+        <header><span class="id">M3</span><b>构建内核</b><span class="chip wip">进行中</span></header>
         <p>构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段</p>
-        <footer><span>任务 <b>0 / 10</b></span><span>测试 <b>—</b></span></footer>
+        <footer><span>任务 <b>2 / 10</b></span><span>测试 <b>—</b></span></footer>
       </article>
       <article class="ms planned">
         <header><span class="id">M4</span><b>镜像阶段</b><span class="chip planned">未开始</span></header>
@@ -257,6 +257,82 @@
         <td>已完成</td>
         <td class="mono">a772524</td>
         <td class="note">clone→版本→tag；同日第二次为 -02</td>
+      </tr>
+    </tbody>
+  </table>
+  <h2>M3 构建内核 任务明细</h2>
+  <table>
+    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td class="name">确认测试基座已隔离</td>
+        <td>已完成</td>
+        <td class="mono"></td>
+        <td class="note">M1 已落地清库，本任务仅验证 DatabaseResetIT 与全量回归</td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td class="name">V2 迁移（运行类四张表）</td>
+        <td>已完成</td>
+        <td class="mono">f9dfa63</td>
+        <td class="note">build/build_stage/deploy_record/webhook_delivery；H2 约束名走 table_constraints</td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td class="name">运行类实体与仓库</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td class="name">CicdProperties 八字段与 EffectiveSettings</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td class="name">日志层与脱敏</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td class="name">BuildService（建单/流转/取消/分页/恢复）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">7</td>
+        <td class="name">阶段契约与 PipelineRunner</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">8</td>
+        <td class="name">BuildDispatcher（并发/互斥/恢复）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">9</td>
+        <td class="name">CloneStage 与 MavenBuildStage</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">10</td>
+        <td class="name">TagStage 与 HTTP 层</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
       </tr>
     </tbody>
   </table>
