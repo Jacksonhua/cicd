@@ -480,9 +480,11 @@
         {
           "id": 2,
           "name": "push 解析、投递去重与触发决策",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "31980a7"
+          ],
+          "note": "决策顺序 404→401→签名→非push→分支→去重→同commit已成功→已在跑；建单失败回滚去重记账；ignored 工厂改名 skipped 避免与访问器冲突"
         },
         {
           "id": 3,
