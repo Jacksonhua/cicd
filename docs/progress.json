@@ -425,9 +425,11 @@
         {
           "id": 4,
           "name": ".env 生成与合并",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "55fbf54"
+          ],
+          "note": "强制 SPRING_PROFILES_ACTIVE；保留未覆盖键与注释；同键原位替换去重；CRLF 归一；修正计划 merge 的尾行伪空行"
         },
         {
           "id": 5,
