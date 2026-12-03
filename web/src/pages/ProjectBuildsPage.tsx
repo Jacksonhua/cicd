@@ -1,6 +1,6 @@
 import { Play } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { api } from '../api/endpoints'
 import { STAGE_LABEL } from '../api/types'
@@ -14,6 +14,8 @@ import { formatDateTime, formatDuration } from '../lib/format'
 
 export function ProjectBuildsPage() {
   const projectId = Number(useParams().projectId)
+  const navigate = useNavigate()
+  const detailUrl = (buildNo: number) => `/projects/${projectId}/builds/${buildNo}`
   const { data, loading, error, reload } = useAsync(
     () => api.builds.list(projectId, 0, 50),
     [projectId],
@@ -63,18 +65,24 @@ export function ProjectBuildsPage() {
               <th className="py-1.5 pr-3 font-medium">分支 / 提交</th>
               <th className="py-1.5 pr-3 font-medium">tag</th>
               <th className="py-1.5 pr-3 font-medium">耗时</th>
-              <th className="py-1.5 font-medium">开始</th>
+              <th className="py-1.5 pr-3 font-medium">开始</th>
+              <th className="py-1.5 font-medium">操作</th>
             </tr>
           </thead>
           <tbody>
             {data.content.map((build) => {
               const stage = build.errorStage ?? build.currentStage
               return (
-                <tr key={build.id} className="border-b border-rule-2 hover:bg-paper-2/50">
+                <tr
+                  key={build.id}
+                  className="cursor-pointer border-b border-rule-2 hover:bg-paper-2/50"
+                  onClick={() => navigate(detailUrl(build.buildNo))}
+                >
                   <td className="py-1.5 pr-3">
                     <Link
-                      to={`/projects/${projectId}/builds/${build.id}`}
+                      to={detailUrl(build.buildNo)}
                       className="text-signal hover:underline"
+                      onClick={(event) => event.stopPropagation()}
                     >
                       #{build.buildNo}
                     </Link>
@@ -91,7 +99,16 @@ export function ProjectBuildsPage() {
                   </td>
                   <td className="py-1.5 pr-3 text-ink-3">{build.tagName ?? '—'}</td>
                   <td className="py-1.5 pr-3 text-ink-2">{formatDuration(build.durationMs)}</td>
-                  <td className="py-1.5 text-ink-3">{formatDateTime(build.startedAt)}</td>
+                  <td className="py-1.5 pr-3 text-ink-3">{formatDateTime(build.startedAt)}</td>
+                  <td className="py-1.5">
+                    <Link
+                      to={detailUrl(build.buildNo)}
+                      className="text-ink-2 hover:text-ink hover:underline"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      查看日志
+                    </Link>
+                  </td>
                 </tr>
               )
             })}

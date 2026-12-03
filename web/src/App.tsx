@@ -25,7 +25,7 @@ export default function App() {
           <Route path="builds" element={<ProjectBuildsPage />} />
           <Route path="deploys" element={<ProjectDeploysPage />} />
         </Route>
-        <Route path="/projects/:projectId/builds/:buildId" element={<BuildDetailPage />} />
+        <Route path="/projects/:projectId/builds/:buildNo" element={<BuildDetailPage />} />
         <Route path="/settings" element={<GlobalSettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

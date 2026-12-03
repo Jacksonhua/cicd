@@ -167,6 +167,27 @@ class BuildControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void getsBuildByProjectScopedNumber() throws Exception {
+        long projectId = project("svc-by-no");
+        long otherId = project("svc-by-no-other");
+        build(projectId);
+        long second = build(projectId);
+        build(otherId);
+
+        // /projects/{id}/builds/2 必须解析成"该项目的 #2"，而不是全局 id=2
+        mvc.perform(get("/api/projects/" + projectId + "/builds/2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(second))
+            .andExpect(jsonPath("$.projectId").value(projectId))
+            .andExpect(jsonPath("$.buildNo").value(2));
+
+        // 构建号不跨项目：别的项目没跑过 #2，就是 404
+        mvc.perform(get("/api/projects/" + otherId + "/builds/2"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("BUILD_NOT_FOUND"));
+    }
+
+    @Test
     void getMissingBuildReturnsNotFound() throws Exception {
         mvc.perform(get("/api/builds/999999"))
             .andExpect(status().isNotFound())

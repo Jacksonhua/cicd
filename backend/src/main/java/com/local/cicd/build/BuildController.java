@@ -58,6 +58,15 @@ public class BuildController {
         return buildService.response(id);
     }
 
+    /**
+     * 按项目内构建号取详情，供前端 URL 使用（{@code /projects/2/builds/1} 就是该项目的 #1）。
+     * 全局 id 是数据库实现细节，不该出现在界面的地址里。
+     */
+    @GetMapping("/projects/{projectId}/builds/{buildNo}")
+    public BuildResponse getByNumber(@PathVariable long projectId, @PathVariable long buildNo) {
+        return buildService.response(buildService.getByNo(projectId, buildNo).getId());
+    }
+
     @GetMapping("/builds/{id}/stages")
     public List<StageResponse> stages(@PathVariable long id) {
         buildService.get(id);

@@ -24,4 +24,7 @@ public interface BuildRepository extends JpaRepository<Build, Long> {
     Page<Build> findByStatus(BuildStatus status, Pageable pageable);
 
     Optional<Build> findFirstByProjectIdOrderByBuildNoDesc(Long projectId);
+
+    /** 构建号只在项目内唯一：URL 用 (projectId, buildNo) 定位，不用全局自增 id。 */
+    Optional<Build> findByProjectIdAndBuildNo(long projectId, int buildNo);
 }

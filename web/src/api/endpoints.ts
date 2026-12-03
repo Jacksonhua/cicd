@@ -64,6 +64,8 @@ export const api = {
     list: (projectId: number, page = 0, size = 20) =>
       request<Page<BuildResponse>>(`/api/builds?projectId=${projectId}&page=${page}&size=${size}`),
     get: (id: number) => request<BuildResponse>(`/api/builds/${id}`),
+    getByNo: (projectId: number, buildNo: number) =>
+      request<BuildResponse>(`/api/projects/${projectId}/builds/${buildNo}`),
     stages: (id: number) => request<StageResponse[]>(`/api/builds/${id}/stages`),
     cancel: (id: number) => request<void>(`/api/builds/${id}/cancel`, { method: 'POST' }),
     retag: (id: number) => request<RetagResponse>(`/api/builds/${id}/retag`, { method: 'POST' }),

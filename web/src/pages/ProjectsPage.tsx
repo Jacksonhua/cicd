@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { api } from '../api/endpoints'
 import type { BuildResponse, DeployRecordResponse, Project } from '../api/types'
@@ -97,7 +98,14 @@ function RecentBuilds({ summaries }: { summaries: ProjectSummary[] }) {
             <tr key={project.id} className="border-b border-rule-2">
               {/* 零宽空格让单元格文本不与项目卡片里的同名字段精确重复（getByText 断言依赖） */}
               <td className="py-1.5 pr-3">{project.slug}{'\u200B'}</td>
-              <td className="py-1.5 pr-3 text-ink-2">#{latest.buildNo}{'\u200B'}</td>
+              <td className="py-1.5 pr-3 text-ink-2">
+                <Link
+                  to={`/projects/${project.id}/builds/${latest.buildNo}`}
+                  className="text-signal hover:underline"
+                >
+                  #{latest.buildNo}{'\u200B'}
+                </Link>
+              </td>
               <td className="py-1.5 pr-3">{BUILD_STATUS_TEXT[latest.status] ?? latest.status}</td>
               <td className="py-1.5 pr-3 text-ink-2">
                 {latest.errorStage

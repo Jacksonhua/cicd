@@ -50,8 +50,12 @@ function Meta({ label, value, mono }: { label: string; value: string; mono?: boo
 export function BuildDetailPage() {
   const params = useParams()
   const projectId = Number(params.projectId)
-  const buildId = Number(params.buildId)
-  const { data, loading, error, reload } = useAsync(() => api.builds.get(buildId), [buildId])
+  // URL 里是项目内构建号（#N），不是数据库全局 id：/projects/2/builds/1 就是该项目的 #1
+  const buildNo = Number(params.buildNo)
+  const { data, loading, error, reload } = useAsync(
+    () => api.builds.getByNo(projectId, buildNo),
+    [projectId, buildNo],
+  )
 
   const [build, setBuild] = useState<BuildResponse | null>(null)
   const [log, setLog] = useState<LogState>(emptyLog)
@@ -62,6 +66,9 @@ export function BuildDetailPage() {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // 构建详情接口按 (项目, 构建号) 解析，拿到全局 id 之后 SSE 与操作仍走 id
+  const buildId = build?.id ?? 0
+
   // 切换构建时把上一次的状态清干净，避免详情页之间串数据。
   useEffect(() => {
     loadedFor.current = null
@@ -71,7 +78,7 @@ export function BuildDetailPage() {
     setPhase('idle')
     setActionError(null)
     setNotice(null)
-  }, [buildId])
+  }, [buildNo])
 
   useEffect(() => {
     if (!data) {

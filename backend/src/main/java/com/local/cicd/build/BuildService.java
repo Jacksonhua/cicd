@@ -80,6 +80,21 @@ public class BuildService {
             .orElseThrow(() -> ApiException.notFound("BUILD_NOT_FOUND", "构建不存在: " + buildId));
     }
 
+    /**
+     * 按 (项目, 构建号) 查构建：构建号只在项目内唯一，界面与 URL 都用它，
+     * 不用全局自增 id（否则 /projects/2/builds/1 会指到别的项目的构建）。
+     */
+    @Transactional(readOnly = true)
+    public Build getByNo(long projectId, long buildNo) {
+        if (buildNo <= 0 || buildNo > Integer.MAX_VALUE) {
+            throw ApiException.notFound("BUILD_NOT_FOUND",
+                "构建不存在: 项目 " + projectId + " #" + buildNo);
+        }
+        return builds.findByProjectIdAndBuildNo(projectId, (int) buildNo)
+            .orElseThrow(() -> ApiException.notFound("BUILD_NOT_FOUND",
+                "构建不存在: 项目 " + projectId + " #" + buildNo));
+    }
+
     public Build requireBuild(long buildId) {
         return get(buildId);
     }
