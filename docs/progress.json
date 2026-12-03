@@ -361,9 +361,11 @@
         {
           "id": 4,
           "name": "ImageStage（IMAGE 阶段）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "8bb0192"
+          ],
+          "note": "落 pipeline.stage（契约 §2）；探活在最前、build 成功才写 imageRef；StageContexts 按实际 8 参构造"
         },
         {
           "id": 5,
