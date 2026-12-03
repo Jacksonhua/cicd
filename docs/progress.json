@@ -562,9 +562,11 @@
         {
           "id": 3,
           "name": "UI 原语、项目列表、全局设置",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "e7e3c33"
+          ],
+          "note": "纸感 UI 原语与三重编码状态徽章；指标带+项目卡+最近构建表；凭证/仓库设置页；13 用例"
         },
         {
           "id": 4,
