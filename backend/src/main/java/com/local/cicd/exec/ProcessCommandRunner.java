@@ -1,7 +1,8 @@
 package com.local.cicd.exec;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -151,35 +152,42 @@ public class ProcessCommandRunner implements CommandRunner {
         }
     }
 
+    /**
+     * 按字节切行再解码：{@code \r}、{@code \n} 在 UTF-8 与 GBK 里都是单字节，
+     * 切行与字符集无关；每行交给 {@link OutputDecoder} 决定用 UTF-8 还是本地编码。
+     */
     private static void pump(Process process, OutputSink sink, Capture capture) {
-        try (BufferedReader reader = new BufferedReader(
-            new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            StringBuilder line = new StringBuilder();
+        try (InputStream in = new BufferedInputStream(process.getInputStream())) {
+            ByteArrayOutputStream line = new ByteArrayOutputStream(256);
             boolean lastWasCR = false;
-            int ch;
-            while ((ch = reader.read()) != -1) {
-                if (ch == '\r') {
-                    capture.accept(line.toString(), sink);
-                    line.setLength(0);
+            int b;
+            while ((b = in.read()) != -1) {
+                if (b == '\r') {
+                    emitLine(line, sink, capture);
                     lastWasCR = true;
-                } else if (ch == '\n') {
+                } else if (b == '\n') {
                     // \r\n 只算一次换行；真正的空行（连续 \n）仍然保留
                     if (!lastWasCR) {
-                        capture.accept(line.toString(), sink);
-                        line.setLength(0);
+                        emitLine(line, sink, capture);
                     }
                     lastWasCR = false;
                 } else {
-                    line.append((char) ch);
+                    line.write(b);
                     lastWasCR = false;
                 }
             }
-            if (line.length() > 0) {
-                capture.accept(line.toString(), sink);
+            if (line.size() > 0) {
+                emitLine(line, sink, capture);
             }
         } catch (Exception ignored) {
             // 进程被杀时管道会提前关闭，属于预期
         }
+    }
+
+    private static void emitLine(ByteArrayOutputStream line, OutputSink sink, Capture capture) {
+        byte[] bytes = line.toByteArray();
+        line.reset();
+        capture.accept(OutputDecoder.decode(bytes), sink);
     }
 
     private static List<ProcessHandle> snapshotDescendants(Process process) {
