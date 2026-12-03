@@ -5,14 +5,15 @@
 
 ## 当前进度
 
-**M1 配置域（13/13）与 M2 执行层与 Git（7/7）已完成，158 个测试**，总进度 20/58。
+**M1–M7 全部完成（58/58）**：后端 424 个用例、前端 45 个用例。
 
 - 进展看板：GitHub 上看 `docs/PROGRESS.md`；本地打开 `docs/progress.html`（截图 `docs/progress.png`）
 - 单一数据源：`docs/progress.json`，改完重新生成：
   - Windows：`powershell -ExecutionPolicy Bypass -File scripts\build-progress.ps1`
   - Linux/macOS：`python3 scripts/build-progress.py`
-- 交付说明：`docs/M2-SUMMARY.md`；端到端走查：`docs/demo/m1-walkthrough.md`
-- Linux 上手清单：`docs/LINUX-SETUP.md`
+- **生产部署：`docs/DEPLOY-LINUX.md`**（单 jar + MySQL + systemd，先不接 nginx 的版本）
+- Linux 开发/测试清单：`docs/LINUX-SETUP.md`
+- 端到端走查：`docs/demo/m1-walkthrough.md`
 
 ## 环境要求
 
@@ -66,4 +67,5 @@ cd backend && ./mvnw spring-boot:run
 ## 说明
 
 - 脚本按环境分别维护：`demo/m1-demo.ps1` / `demo/m1-demo.sh`，`scripts/build-progress.ps1` / `scripts/build-progress.py`
-- 当前里程碑之后是 M3（构建内核：状态机、调度、文件日志、SSE、CLONE/BUILD/TAG）
+- 生产运行必须有 Docker（流水线在第 3–7 阶段构建镜像、校验并启动 compose）；应用自身不需要容器化
+- 前端产物（`web/dist`、`backend/src/main/resources/static`）不入库，打包时必须先 `npm run build`，再用 `-Pfrontend` 打 jar

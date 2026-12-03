@@ -1,6 +1,8 @@
 # Linux 开发与测试清单
 
-面向在 Linux 上开发/运行本项目的人。Windows 侧命令见 `README.md` 与 `AGENTS.md`，两套脚本分别维护。
+面向在 Linux 上开发/测试本项目的人。Windows 侧命令见 `README.md` 与 `AGENTS.md`，两套脚本分别维护。
+
+**生产部署不在本文范围**：单 jar + MySQL + systemd 的完整步骤见 `docs/DEPLOY-LINUX.md`。
 
 ## 1. 环境要求
 
@@ -43,7 +45,7 @@ export LC_ALL=C.UTF-8
 
 ```bash
 cd backend
-./mvnw -B test        # 160 个用例，0 失败
+./mvnw -B test        # 全量用例（当前 424 个），0 失败
 ```
 
 单个类：`./mvnw -B test -Dtest=GitServiceTest`
@@ -92,31 +94,31 @@ cd backend && ./mvnw spring-boot:run
 
 ## 8. 时区
 
-M2 的验收夹具硬编码 `Asia/Shanghai`，M3 才接 `CICD_TAG_TIMEZONE`。服务器为 UTC 时：
+tag 里的日期按 `CICD_TAG_TIMEZONE`（默认 `Asia/Shanghai`）计算，与服务器时区无关；但日志时间、保留策略 cron（03:30）用的是服务器本地时区。不一致时跨零点容易看错"当天序号"：
 
 ```bash
 timedatectl set-timezone Asia/Shanghai
 ```
 
-否则跨零点时"当天序号"可能差一天。
-
 ## 9. 权限
 
 SSH 临时凭据由应用主动收紧：`{CICD_HOME}/tmp/ssh` 目录 700，`{uuid}.key` 文件**创建即 600**，命令结束（含失败）立即删除；崩溃遗留的 key 会在下次使用 SSH 凭据时按 2 小时 mtime 清理。Windows 无 POSIX 权限语义，跳过这些设置。
 
-其余文件仍受进程 `umask` 影响，`.env` 在 `umask 022` 下是 644（同机其他用户可读），修复在 M5：
+其余文件仍受进程 `umask` 影响：生成的 `.env` 在 `umask 022` 下是 644（同机其他用户可读），而它含敏感变量的真实值。应用目前不主动 chmod，部署时请收紧：
 
 ```bash
 umask 027
 ```
 
+systemd 场景在 unit 里加 `UMask=0027`，或按 `docs/DEPLOY-LINUX.md` 把 `CICD_HOME` 设为 `750`、只给服务账号访问。
+
 ## 10. 已知 Linux 缺口
 
-| 缺口 | 现状 | 何时补 |
+| 缺口 | 现状 | 影响 |
 |---|---|---|
-| 自定义构建命令的 `sh -c` 未实现 | 只有默认 argv 路径 | M3 |
-| `.env` 权限 600 未实现 | 默认 644（SSH 临时私钥已是 700/600） | M5 |
-| tag 时区硬编码 | 见第 8 条 | M3 |
+| 生成文件的权限未主动设置 | `.env` 等受进程 `umask` 影响（SSH 临时私钥已是 700/600） | 同机其他用户可能读到敏感变量，用 `umask 027` 规避 |
+
+自定义构建命令的 `sh -c` 路径、tag 时区配置、SSH 临时私钥权限都已随 M3–M7 完成，不再是缺口。
 
 私有仓库支持 **HTTPS + token** 与 **SSH key**。SSH 凭据的用法：
 
@@ -142,7 +144,7 @@ HTTPS 仍走 `http.extraHeader`，凭据对同机进程可见；条件允许时�
 
 ```bash
 java -version                  # 17
-cd backend && ./mvnw -B test   # 160 绿
+cd backend && ./mvnw -B test   # 全量用例全绿（当前 424）
 CICD_SECRET_KEY=$(openssl rand -base64 32) ./mvnw spring-boot:run
 curl -s localhost:8080/api/projects   # []
 ```
