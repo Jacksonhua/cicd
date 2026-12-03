@@ -300,18 +300,20 @@
           "status": "done",
           "commits": [
             "e06ede9",
-            "ca43dff"
+            "ca43dff",
+            "bcf9471"
           ],
-          "note": "Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续"
+          "note": "Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续；2026-12-03 修复 drain 丢失唤醒（rerun 信号+退出复查）与关闭分发仍执行 recover"
         },
         {
           "id": 9,
           "name": "CloneStage 与 MavenBuildStage",
           "status": "done",
           "commits": [
-            "d4bb5b0"
+            "d4bb5b0",
+            "bcf9471"
           ],
-          "note": "CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配"
+          "note": "CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配；2026-12-03 修复 resolveRef 传默认化分支的问题（未指定分支时还原为 null，回落 main→master）"
         },
         {
           "id": 10,
@@ -500,9 +502,10 @@
           "name": "重推 tag",
           "status": "done",
           "commits": [
-            "dc618e6"
+            "dc618e6",
+            "bcf9471"
           ],
-          "note": "从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS"
+          "note": "从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS；契约 §6 登记 BUILD_NOT_TAGGED 废弃"
         },
         {
           "id": 5,

@@ -55,8 +55,8 @@
 | 5 | 日志层与脱敏 | 已完成 | `d19be85` | FileBuildLog/SecretMasker/BuildLogReader，写前脱敏，185 用例全绿 |
 | 6 | BuildService（建单/流转/取消/分页/恢复） | 已完成 | `03a42dd` | 项目行锁、buildNo 自增、7 阶段、recover 中断/重入队 |
 | 7 | 阶段契约与 PipelineRunner | 已完成 | `03a42dd` | 与 Task 6 编译耦合合并提交；未注册阶段默认失败、WARNING 不中断 |
-| 8 | BuildDispatcher（并发/互斥/恢复） | 已完成 | `e06ede9 ca43dff` | Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续 |
-| 9 | CloneStage 与 MavenBuildStage | 已完成 | `d4bb5b0` | CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配 |
+| 8 | BuildDispatcher（并发/互斥/恢复） | 已完成 | `e06ede9 ca43dff bcf9471` | Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续；2026-12-03 修复 drain 丢失唤醒（rerun 信号+退出复查）与关闭分发仍执行 recover |
+| 9 | CloneStage 与 MavenBuildStage | 已完成 | `d4bb5b0 bcf9471` | CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配；2026-12-03 修复 resolveRef 传默认化分支的问题（未指定分支时还原为 null，回落 main→master） |
 | 10 | TagStage 与 HTTP 层 | 已完成 | `e773b45` | TAG/重推/HTTP+SSE；计划缺失的三个 HTTP 测试类按契约 §4 自编 |
 
 ## M4 镜像阶段 任务明细
@@ -89,7 +89,7 @@
 | 1 | webhook token 派生与 HMAC 验签 | 已完成 | `9a652e3` | token 由主密钥派生不落库（按 slug 隔离）；HMAC 对原始字节验签；比较前各自 SHA-256 防长度泄漏 |
 | 2 | push 解析、投递去重与触发决策 | 已完成 | `31980a7` | 决策顺序 404→401→签名→非push→分支→去重→同commit已成功→已在跑；建单失败回滚去重记账；ignored 工厂改名 skipped 避免与访问器冲突 |
 | 3 | webhook 控制器与项目地址接口 | 已完成 | `941f91a` | byte[] 原始字节入口；空 body 补判空回 400；webhook 专属 advice 提最高优先级避免被全局 Exception 处理器抢走；GET 地址接口给 UI |
-| 4 | 重推 tag | 已完成 | `dc618e6` | 从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS |
+| 4 | 重推 tag | 已完成 | `dc618e6 bcf9471` | 从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS；契约 §6 登记 BUILD_NOT_TAGGED 废弃 |
 | 5 | 日志与工作区保留清理 | 已完成 | `e4cc4b4` | 日志按 mtime 过期、活跃构建日志豁免；工作区按 buildNo 数值保留；非数字目录跳过；三道闸门拒绝 deploy |
 | 6 | 全局设置接口与 V3 迁移 | 已完成 | `f50ebac` | V3 settings 单行表（双份 DDL + 守卫加表）；stored>defaults>常量三级合成；PUT 全量替换；非法 URL/时区 400 |
 | 7 | 验收、nginx 运维文档 | 已完成 | `c005718` | nginx 免认证/关闭访问日志/限流文档 + 18 条验收清单 + 已知限制；全量 388 用例全绿 |

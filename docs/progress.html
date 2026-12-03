@@ -317,15 +317,15 @@
         <td class="num">8</td>
         <td class="name">BuildDispatcher（并发/互斥/恢复）</td>
         <td>已完成</td>
-        <td class="mono">e06ede9 ca43dff</td>
-        <td class="note">Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续</td>
+        <td class="mono">e06ede9 ca43dff bcf9471</td>
+        <td class="note">Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续；2026-12-03 修复 drain 丢失唤醒（rerun 信号+退出复查）与关闭分发仍执行 recover</td>
       </tr>
       <tr>
         <td class="num">9</td>
         <td class="name">CloneStage 与 MavenBuildStage</td>
         <td>已完成</td>
-        <td class="mono">d4bb5b0</td>
-        <td class="note">CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配</td>
+        <td class="mono">d4bb5b0 bcf9471</td>
+        <td class="note">CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配；2026-12-03 修复 resolveRef 传默认化分支的问题（未指定分支时还原为 null，回落 main→master）</td>
       </tr>
       <tr>
         <td class="num">10</td>
@@ -468,8 +468,8 @@
         <td class="num">4</td>
         <td class="name">重推 tag</td>
         <td>已完成</td>
-        <td class="mono">dc618e6</td>
-        <td class="note">从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS</td>
+        <td class="mono">dc618e6 bcf9471</td>
+        <td class="note">从永久镜像重推，显式 URL 避免 mirror 语义；失败降级 200 FAILED；替换 M3 旧 409 实现，TAG WARNING 成功即翻 SUCCESS；契约 §6 登记 BUILD_NOT_TAGGED 废弃</td>
       </tr>
       <tr>
         <td class="num">5</td>
