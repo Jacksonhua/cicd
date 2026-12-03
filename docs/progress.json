@@ -544,9 +544,11 @@
         {
           "id": 1,
           "name": "web 脚手架与路由外壳",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "11f3af2"
+          ],
+          "note": "Vite/React/TS strict/Tailwind；纸感令牌与字体；60px 顶栏+212px 侧栏+编号导航；404/占位页；3 用例"
         },
         {
           "id": 2,
