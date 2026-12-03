@@ -407,9 +407,11 @@
         {
           "id": 2,
           "name": "compose 命令出口（config/up/ps）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "734278c"
+          ],
+          "note": "config -q / up -d --remove-orphans / ps --format json；非 ASCII slug 归一化；夹具改名 ComposeDockerStub 避免与 M4 冲突"
         },
         {
           "id": 3,
