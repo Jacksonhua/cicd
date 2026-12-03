@@ -580,9 +580,11 @@
         {
           "id": 5,
           "name": "变量页与配置输出页",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "4e5d498"
+          ],
+          "note": "变量表/敏感值显示与粘贴导入；配置输出 CRUD 与锚点分组；纯函数 8 用例"
         },
         {
           "id": 6,
