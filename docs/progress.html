@@ -61,13 +61,13 @@
     <div class="meta">
       最后更新 <b>2026-12-03</b><br>
       当前里程碑 <b>M6（进行中）</b><br>
-      完成度 <b>43 / 58</b>
+      完成度 <b>44 / 58</b>
     </div>
   </div>
 
   <div class="overall">
-    <div class="line"><span>OVERALL</span><span>74%</span></div>
-    <div class="bar"><i style="width:74%"></i></div>
+    <div class="line"><span>OVERALL</span><span>76%</span></div>
+    <div class="bar"><i style="width:76%"></i></div>
   </div>
 
   <div class="msgrid">
@@ -99,7 +99,7 @@
       <article class="ms wip">
         <header><span class="id">M6</span><b>Webhook 与运维</b><span class="chip wip">进行中</span></header>
         <p>签名验签、投递去重、重推 tag、清理策略、全局设置</p>
-        <footer><span>任务 <b>0 / 7</b></span><span>测试 <b>—</b></span></footer>
+        <footer><span>任务 <b>1 / 7</b></span><span>测试 <b>—</b></span></footer>
       </article>
       <article class="ms planned">
         <header><span class="id">M7</span><b>前端与交付</b><span class="chip planned">未开始</span></header>
@@ -446,9 +446,9 @@
       <tr>
         <td class="num">1</td>
         <td class="name">webhook token 派生与 HMAC 验签</td>
-        <td>未开始</td>
-        <td class="mono"></td>
-        <td class="note"></td>
+        <td>已完成</td>
+        <td class="mono">9a652e3</td>
+        <td class="note">token 由主密钥派生不落库（按 slug 隔离）；HMAC 对原始字节验签；比较前各自 SHA-256 防长度泄漏</td>
       </tr>
       <tr>
         <td class="num">2</td>

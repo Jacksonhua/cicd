@@ -471,9 +471,11 @@
         {
           "id": 1,
           "name": "webhook token 派生与 HMAC 验签",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "9a652e3"
+          ],
+          "note": "token 由主密钥派生不落库（按 slug 隔离）；HMAC 对原始字节验签；比较前各自 SHA-256 防长度泄漏"
         },
         {
           "id": 2,
