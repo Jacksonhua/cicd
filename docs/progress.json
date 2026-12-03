@@ -416,9 +416,11 @@
         {
           "id": 3,
           "name": "DEPLOY 锚点配置落盘",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "108e062"
+          ],
+          "note": "文件写真实值、快照写掩码后渲染结果；路径越界走 INVALID_PATH；scrub 兜底敏感值"
         },
         {
           "id": 4,

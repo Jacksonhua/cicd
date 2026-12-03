@@ -2,7 +2,7 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M5（进行中）** · 总进度：**38 / 58（66%）**
+最后更新：**2026-12-03** · 当前里程碑：**M5（进行中）** · 总进度：**39 / 58（67%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
 | M3 构建内核 | 已完成 | 10 / 10 | 237 | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
 | M4 镜像阶段 | 已完成 | 6 / 6 | 270 | Dockerfile 物化、docker build、login/push（stub 测试） |
-| M5 部署阶段 | 进行中 | 2 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
+| M5 部署阶段 | 进行中 | 3 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
 | M7 前端与交付 | 未开始 | 0 / 8 | — | React 控制台、SSE 日志、单 jar 发布与 nginx |
 
@@ -76,7 +76,7 @@
 |---|---|---|---|---|
 | 1 | 占位符抽取 + compose 解析 | 已完成 | `3dfe566` | 抽取 PlaceholderTemplate，CustomTemplateRenderer 保留原 null 报错后委托；REPO 三候选顺序 + OVERRIDE 只替换 {{}} |
 | 2 | compose 命令出口（config/up/ps） | 已完成 | `734278c` | config -q / up -d --remove-orphans / ps --format json；非 ASCII slug 归一化；夹具改名 ComposeDockerStub 避免与 M4 冲突 |
-| 3 | DEPLOY 锚点配置落盘 | 未开始 | `` |  |
+| 3 | DEPLOY 锚点配置落盘 | 已完成 | `108e062` | 文件写真实值、快照写掩码后渲染结果；路径越界走 INVALID_PATH；scrub 兜底敏感值 |
 | 4 | .env 生成与合并 | 未开始 | `` |  |
 | 5 | 部署目录一次写全 + PrepareStage | 未开始 | `` |  |
 | 6 | DeployStage（启动与状态快照） | 未开始 | `` |  |
