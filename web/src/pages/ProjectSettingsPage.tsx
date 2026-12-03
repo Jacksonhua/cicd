@@ -4,6 +4,7 @@ import { useOutletContext } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Project, ProjectRequest } from '../api/types'
+import { PreviewDrawer } from '../components/preview/PreviewDrawer'
 import { SettingsForm } from '../components/settings/SettingsForm'
 import { Button } from '../components/ui/Button'
 import { Spinner } from '../components/ui/Spinner'
@@ -15,6 +16,7 @@ export function ProjectSettingsPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const credentials = useAsync(() => api.credentials.list(), [])
   const registries = useAsync(() => api.registries.list(), [])
@@ -40,7 +42,7 @@ export function ProjectSettingsPage() {
         <p className="font-mono text-[10px] text-ink-3">
           所有字段留空即「用约定」，数据库存 null；约定值以灰色 placeholder 显示。
         </p>
-        <Button className="ml-auto" type="button" disabled title="解析预览在 Task 6 接入">
+        <Button className="ml-auto" type="button" onClick={() => setPreviewOpen(true)}>
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
           解析预览
         </Button>
@@ -60,6 +62,12 @@ export function ProjectSettingsPage() {
           onSubmit={submit}
         />
       )}
+
+      <PreviewDrawer
+        projectId={project.id}
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+      />
     </div>
   )
 }
