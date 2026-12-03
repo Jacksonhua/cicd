@@ -12,6 +12,8 @@ import com.local.cicd.pipeline.BuildContext;
 import com.local.cicd.pipeline.Stage;
 import com.local.cicd.pipeline.StageException;
 import com.local.cicd.pipeline.StageResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,7 +90,50 @@ public class MavenBuildStage implements Stage {
         } else {
             argv.addAll(List.of("-B", "-DskipTests", "-Dfile.encoding=UTF-8", "clean", "package"));
         }
-        return new CommandSpec(argv, ctx.getWorkspace(),
+
+        Path workDir = ctx.getWorkspace();
+        if (buildsInsideModule(ctx)) {
+            String module = ctx.getSettings().modulePath().trim();
+            argv = withoutModuleFlags(argv);
+            workDir = ctx.getWorkspace().toAbsolutePath().normalize().resolve(module).normalize();
+            ctx.getLog().line("仓库根没有 pom.xml，改为在 " + module + "/ 内执行 mvn");
+        }
+        return new CommandSpec(argv, workDir,
             Map.of("MAVEN_OPTS", "-Dfile.encoding=UTF-8"), BUILD_TIMEOUT);
+    }
+
+    /**
+     * {@code modulePath} 指"项目所在子目录"，而 {@code -pl} 只在仓库根本身是 Maven reactor 时才有意义。
+     * 根没有 pom.xml、模块目录里有 pom.xml（常见的 {@code backend/} 布局）→ 直接进模块目录构建，
+     * 否则 {@code -pl backend} 会报 "Could not find the selected project in the reactor"。
+     */
+    private static boolean buildsInsideModule(BuildContext ctx) {
+        String module = ctx.getSettings().modulePath();
+        if (module == null || module.isBlank()) {
+            return false;
+        }
+        Path root = ctx.getWorkspace().toAbsolutePath().normalize();
+        if (Files.isRegularFile(root.resolve("pom.xml"))) {
+            return false;
+        }
+        Path dir = root.resolve(module).normalize();
+        return dir.startsWith(root) && Files.isRegularFile(dir.resolve("pom.xml"));
+    }
+
+    /** 去掉 {@code -pl <module>} 与 {@code -am}：已经在模块目录里，不需要再选工程。 */
+    private static List<String> withoutModuleFlags(List<String> argv) {
+        List<String> result = new ArrayList<>(argv.size());
+        for (int i = 0; i < argv.size(); i++) {
+            String token = argv.get(i);
+            if ("-pl".equals(token) || "--projects".equals(token)) {
+                i++;
+                continue;
+            }
+            if ("-am".equals(token) || "--also-make".equals(token)) {
+                continue;
+            }
+            result.add(token);
+        }
+        return result;
     }
 }

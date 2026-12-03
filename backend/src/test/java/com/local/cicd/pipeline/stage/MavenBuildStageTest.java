@@ -74,6 +74,39 @@ class MavenBuildStageTest {
     }
 
     @Test
+    void moduleProjectWithoutRootPomBuildsInsideModuleDirectory() throws Exception {
+        BuildContext ctx = context(null, "backend");
+        Files.createDirectories(workspace.resolve("backend/target"));
+        Files.writeString(workspace.resolve("backend/pom.xml"), "<project/>");
+        Files.writeString(workspace.resolve("backend/target/app.jar"), "x");
+        runner.result = success();
+
+        stage.run(ctx);
+
+        // 根没有 pom.xml，-pl 会报 "Could not find the selected project in the reactor"
+        assertThat(runner.last.argv()).doesNotContain("-pl", "-am");
+        assertThat(runner.last.argv()).contains("clean", "package");
+        assertThat(runner.last.workDir())
+            .isEqualTo(workspace.toAbsolutePath().normalize().resolve("backend"));
+        assertThat(ctx.getJarPath()).isEqualTo("backend/target/app.jar");
+    }
+
+    @Test
+    void reactorWithRootPomKeepsModuleSelection() throws Exception {
+        BuildContext ctx = context(null, "backend");
+        Files.writeString(workspace.resolve("pom.xml"), "<project/>");
+        Files.createDirectories(workspace.resolve("backend/target"));
+        Files.writeString(workspace.resolve("backend/pom.xml"), "<project/>");
+        Files.writeString(workspace.resolve("backend/target/app.jar"), "x");
+        runner.result = success();
+
+        stage.run(ctx);
+
+        assertThat(runner.last.argv()).contains("-pl", "backend", "-am");
+        assertThat(runner.last.workDir()).isEqualTo(workspace);
+    }
+
+    @Test
     void customCommandGoesThroughShell() throws Exception {
         BuildContext ctx = context("mvn -B verify -Pprod", null);
         Files.createDirectories(workspace.resolve("target"));
