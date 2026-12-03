@@ -2,13 +2,13 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M3（进行中）** · 总进度：**22 / 58（38%）**
+最后更新：**2026-12-03** · 当前里程碑：**M3（进行中）** · 总进度：**23 / 58（40%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
 | M1 配置域 | 已完成 | 13 / 13 | 103 | 项目、变量（加密）、四种配置渲染、解析预览、凭证与镜像仓库 |
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
-| M3 构建内核 | 进行中 | 2 / 10 | — | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
+| M3 构建内核 | 进行中 | 3 / 10 | — | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
 | M4 镜像阶段 | 未开始 | 0 / 6 | — | Dockerfile 物化、docker build、login/push（stub 测试） |
 | M5 部署阶段 | 未开始 | 0 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
@@ -50,7 +50,7 @@
 |---|---|---|---|---|
 | 1 | 确认测试基座已隔离 | 已完成 | `` | M1 已落地清库，本任务仅验证 DatabaseResetIT 与全量回归 |
 | 2 | V2 迁移（运行类四张表） | 已完成 | `f9dfa63` | build/build_stage/deploy_record/webhook_delivery；H2 约束名走 table_constraints |
-| 3 | 运行类实体与仓库 | 未开始 | `` |  |
+| 3 | 运行类实体与仓库 | 已完成 | `a6446e0` | 四实体四仓库四枚举，BuildRepositoryIT 7 用例 |
 | 4 | CicdProperties 八字段与 EffectiveSettings | 未开始 | `` |  |
 | 5 | 日志层与脱敏 | 未开始 | `` |  |
 | 6 | BuildService（建单/流转/取消/分页/恢复） | 未开始 | `` |  |
