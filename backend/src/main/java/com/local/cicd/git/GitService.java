@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class GitService {
 
     private static final Duration GIT_TIMEOUT = Duration.ofMinutes(10);
+    private static final Duration PUSH_TIMEOUT = Duration.ofMinutes(2);
     private static final List<String> DEFAULT_BRANCHES = List.of("main", "master");
     private static final Pattern HTTP_USERINFO =
         Pattern.compile("^(https?://)[^/@\\s]+@", Pattern.CASE_INSENSITIVE);
@@ -130,6 +131,55 @@ public class GitService {
             .filter(s -> !s.isBlank())
             .sorted()
             .toList();
+    }
+
+    /**
+     * 从本地镜像重推已有 tag：工作区已被清理时仍然可用。
+     * 显式给仓库 URL 而不是 "origin"——clone --mirror 出来的仓库带 remote.origin.mirror=true，
+     * 走 "origin" 会把 push 语义悄悄变成 --mirror。
+     */
+    public PushStatus repushTag(String slug, String repoUrl, String tag, String commitSha,
+                                String message, GitAuth auth) {
+        Path mirror = home.resolve("repos").resolve(slug + ".git");
+        if (!Files.isDirectory(mirror)) {
+            throw new GitException("本地镜像不存在，无法重推: " + slug);
+        }
+        if (!tagExists(mirror, tag)) {
+            if (commitSha == null || commitSha.isBlank()) {
+                throw new GitException("镜像与构建记录里都找不到 tag " + tag + " 对应的提交");
+            }
+            exec(gitDirSpec(mirror, auth, "tag", "-a", tag, commitSha, "-m", message),
+                "在镜像里重建 tag 失败: " + tag);
+        }
+        CommandResult result = runner.run(
+            gitDirSpec(mirror, auth, "push", repoUrl, "refs/tags/" + tag), line -> { });
+        if (result.success()) {
+            return PushStatus.PUSHED;
+        }
+        String detail = result.timedOut() ? "命令超时" : "退出码 " + result.exitCode();
+        throw new GitException("推送 tag 失败: " + tag + " (" + detail + ")\n" + result.output());
+    }
+
+    private boolean tagExists(Path mirror, String tag) {
+        CommandResult result = runner.run(CommandSpec.of(home,
+            resolver.git(), "--git-dir", mirror.toString(), "rev-parse", "--verify",
+            "refs/tags/" + tag), line -> { });
+        return result.success();
+    }
+
+    /** git 全局参数顺序：-c 必须在子命令之前；--git-dir 让裸镜像仓库可直接操作。 */
+    private CommandSpec gitDirSpec(Path mirror, GitAuth auth, String... args) {
+        List<String> argv = new ArrayList<>();
+        argv.add(resolver.git());
+        argv.addAll(authArgs(auth));
+        argv.add("-c");
+        argv.add("user.name=cicd");
+        argv.add("-c");
+        argv.add("user.email=cicd@local");
+        argv.add("--git-dir");
+        argv.add(mirror.toString());
+        argv.addAll(List.of(args));
+        return new CommandSpec(argv, home, Map.of(), PUSH_TIMEOUT);
     }
 
     private Path ensureMirror(Path mirror, String slug, String repoUrl, GitAuth auth) {

@@ -1,4 +1,6 @@
 package com.local.cicd.build.dto;
 
-public record RetagResponse(String tag, String status, String message) {
+import com.local.cicd.git.PushStatus;
+
+public record RetagResponse(String tag, PushStatus status, String message) {
 }

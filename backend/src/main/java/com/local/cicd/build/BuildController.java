@@ -2,7 +2,6 @@ package com.local.cicd.build;
 
 import com.local.cicd.build.dto.BuildRequest;
 import com.local.cicd.build.dto.BuildResponse;
-import com.local.cicd.build.dto.RetagResponse;
 import com.local.cicd.build.dto.StageResponse;
 import com.local.cicd.common.ApiException;
 import java.nio.file.Files;
@@ -29,13 +28,10 @@ public class BuildController {
 
     private final BuildService buildService;
     private final BuildDispatcher dispatcher;
-    private final RetagService retagService;
 
-    public BuildController(BuildService buildService, BuildDispatcher dispatcher,
-                           RetagService retagService) {
+    public BuildController(BuildService buildService, BuildDispatcher dispatcher) {
         this.buildService = buildService;
         this.dispatcher = dispatcher;
-        this.retagService = retagService;
     }
 
     @PostMapping("/projects/{projectId}/builds")
@@ -72,11 +68,6 @@ public class BuildController {
     public ResponseEntity<BuildResponse> cancel(@PathVariable long id) {
         buildService.cancel(id);
         return ResponseEntity.accepted().body(buildService.response(id));
-    }
-
-    @PostMapping("/builds/{id}/retag")
-    public RetagResponse retag(@PathVariable long id) {
-        return retagService.retag(id);
     }
 
     @GetMapping("/builds/{id}/log")

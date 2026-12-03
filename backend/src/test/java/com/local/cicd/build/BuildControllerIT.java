@@ -155,13 +155,15 @@ class BuildControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void retagRejectedWhenBuildNotTagged() throws Exception {
+    void retagUntaggedBuildReportsFailedWith200() throws Exception {
         long projectId = project("svc-retag");
         long id = build(projectId);
 
         mvc.perform(post("/api/builds/" + id + "/retag"))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("BUILD_NOT_TAGGED"));
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("FAILED"))
+            .andExpect(jsonPath("$.message").value(
+                org.hamcrest.Matchers.containsString("没有 tag")));
     }
 
     @Test
