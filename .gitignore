@@ -1,9 +1,17 @@
-data/
-.superpowers/
-target/
-node_modules/
+# 后端
+backend/target/
+backend/src/main/resources/static/
+
+# 前端
+web/node_modules/
 web/dist/
+web/coverage/
+
+# 本地数据
+data/
 *.log
 
+# 协调器恢复账本与 Python 缓存（保留原有忽略项）
+.superpowers/
 __pycache__/
 *.pyc

@@ -25,6 +25,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     clearMocks: true,
+    // vitest 默认 exclude 会连 `vite.config.test.ts` 一起排除（匹配 vite.config.*），
+    // 这里收窄为只排除依赖与产物目录，保证构建落点守卫测试能被发现。
+    exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**'],
     setupFiles: ['./src/test/setup.ts'],
     css: false,
   },

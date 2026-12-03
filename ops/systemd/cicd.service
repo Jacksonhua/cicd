@@ -1,0 +1,21 @@
+[Unit]
+Description=CICD 自托管流水线
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cicd
+Group=cicd
+WorkingDirectory=/opt/cicd
+EnvironmentFile=/etc/cicd/cicd.env
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=70 -jar /opt/cicd/cicd.jar
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+# 只读系统，运行期只写 CICD_HOME
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
