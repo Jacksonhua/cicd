@@ -2,7 +2,7 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M5（进行中）** · 总进度：**41 / 58（71%）**
+最后更新：**2026-12-03** · 当前里程碑：**M5（进行中）** · 总进度：**42 / 58（72%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
 | M3 构建内核 | 已完成 | 10 / 10 | 237 | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
 | M4 镜像阶段 | 已完成 | 6 / 6 | 270 | Dockerfile 物化、docker build、login/push（stub 测试） |
-| M5 部署阶段 | 进行中 | 5 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
+| M5 部署阶段 | 进行中 | 6 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
 | M7 前端与交付 | 未开始 | 0 / 8 | — | React 控制台、SSE 日志、单 jar 发布与 nginx |
 
@@ -79,7 +79,7 @@
 | 3 | DEPLOY 锚点配置落盘 | 已完成 | `108e062` | 文件写真实值、快照写掩码后渲染结果；路径越界走 INVALID_PATH；scrub 兜底敏感值 |
 | 4 | .env 生成与合并 | 已完成 | `55fbf54` | 强制 SPRING_PROFILES_ACTIVE；保留未覆盖键与注释；同键原位替换去重；CRLF 归一；修正计划 merge 的尾行伪空行 |
 | 5 | 部署目录一次写全 + PrepareStage | 已完成 | `b21aa5f` | 实体从 build 移到 deploy（原占位类无人用，双实体映射会炸）；消息列 4000、快照 TEXT 对齐 V2；PrepareStage 在 pipeline.stage |
-| 6 | DeployStage（启动与状态快照） | 未开始 | `` |  |
+| 6 | DeployStage（启动与状态快照） | 已完成 | `4071a73` | 未启用零调用 SKIPPED；up 失败记 FAILED 后抛异常；非 running/ps 失败/空列表均 WARNING；不回滚；构造器加 @Autowired |
 | 7 | 部署记录接口与历史镜像重部署 | 未开始 | `` |  |
 
 ## 如何验证

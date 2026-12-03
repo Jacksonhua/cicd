@@ -443,9 +443,11 @@
         {
           "id": 6,
           "name": "DeployStage（启动与状态快照）",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "4071a73"
+          ],
+          "note": "未启用零调用 SKIPPED；up 失败记 FAILED 后抛异常；非 running/ps 失败/空列表均 WARNING；不回滚；构造器加 @Autowired"
         },
         {
           "id": 7,
