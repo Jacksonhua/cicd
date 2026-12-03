@@ -3,12 +3,13 @@ package com.local.cicd.common;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.local.cicd.support.TestProperties;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 class SecretCipherTest {
 
-    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
-    private final SecretCipher cipher = new SecretCipher(new CicdProperties("/tmp", KEY));
+    private final SecretCipher cipher = new SecretCipher(TestProperties.at(Path.of("/tmp")));
 
     @Test
     void roundTripsUnicodeValue() {
@@ -41,11 +42,13 @@ class SecretCipherTest {
 
     @Test
     void rejectsKeyThatIsNot32Bytes() {
-        assertThatThrownBy(() -> new SecretCipher(new CicdProperties("/tmp", "c2hvcnQ=")))
+        assertThatThrownBy(() -> new SecretCipher(new CicdProperties("/tmp", "c2hvcnQ=",
+            null, null, null, null, null, null)))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("CICD_SECRET_KEY");
         assertThatThrownBy(() -> new SecretCipher(new CicdProperties("/tmp",
-            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OQ==")))
+            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OQ==",
+            null, null, null, null, null, null)))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("CICD_SECRET_KEY");
     }

@@ -3,7 +3,6 @@ package com.local.cicd.git;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.local.cicd.common.CicdProperties;
 import com.local.cicd.exec.CommandResolver;
 import com.local.cicd.exec.CommandResult;
 import com.local.cicd.exec.CommandRunner;
@@ -11,6 +10,7 @@ import com.local.cicd.exec.ProcessCommandRunner;
 import com.local.cicd.exec.ToolProperties;
 import com.local.cicd.registry.CredentialType;
 import com.local.cicd.support.GitFixture;
+import com.local.cicd.support.TestProperties;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,14 +18,12 @@ import org.junit.jupiter.api.Test;
 
 class GitServiceTest {
 
-    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
-
     private GitService service(Path home) {
         return new GitService(
             new ProcessCommandRunner(),
             new CommandResolver(new ToolProperties(null, null, null)),
             new PomVersionReader(),
-            new CicdProperties(home.toString(), KEY));
+            TestProperties.at(home));
     }
 
     @Test
@@ -164,7 +162,7 @@ class GitServiceTest {
             "fatal: unable to access '" + url + "': Could not resolve host");
         GitService git = new GitService(failing,
             new CommandResolver(new ToolProperties(null, null, null)),
-            new PomVersionReader(), new CicdProperties(home.toString(), KEY));
+            new PomVersionReader(), TestProperties.at(home));
 
         assertThatThrownBy(() -> git.prepareWorkspace(1L, "demo", url, null, null, GitAuth.none()))
             .isInstanceOf(GitException.class)

@@ -1,5 +1,6 @@
 package com.local.cicd.pipeline;
 
+import com.local.cicd.common.CicdProperties;
 import com.local.cicd.git.CloneResult;
 import com.local.cicd.git.GitAuth;
 import com.local.cicd.git.GitService;
@@ -16,7 +17,6 @@ import com.local.cicd.registry.CredentialService;
 import com.local.cicd.registry.RegistryRepository;
 import com.local.cicd.registry.RegistryView;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -28,15 +28,14 @@ import org.springframework.stereotype.Service;
  * 末尾分配，tag 在 IMAGE/PUSH 成功后由 TAG 阶段创建，每一步的成败与日志归各 {@code Stage} 负责。
  * 本类只是把 M2 的 git/exec 能力串起来做端到端验证，不写 {@code build}/{@code build_stage} 记录。
  *
- * <p>时区固定为 {@code Asia/Shanghai}（与设计稿的 {@code v{pom}-{yyMMdd}-{NN}} 示例一致）；
- * {@code CICD_TAG_TIMEZONE} 在 M3 接入构建时再读取，本阶段不为此引入额外配置绑定。
+ * <p>时区读取自 {@link CicdProperties#tagZone()}（默认值见 {@code CicdProperties}，可用
+ * {@code CICD_TAG_TIMEZONE} 覆盖）。
  */
 @Service
 public class ReleaseTagWorkflow {
 
     private static final DateTimeFormatter DAY =
         DateTimeFormatter.ofPattern("yyMMdd", Locale.ROOT);
-    private static final ZoneId TAG_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ProjectService projectService;
     private final ProjectSettingsResolver settingsResolver;
@@ -44,19 +43,22 @@ public class ReleaseTagWorkflow {
     private final GitService gitService;
     private final TagSequenceStore tagSequenceStore;
     private final RegistryRepository registryRepository;
+    private final CicdProperties properties;
 
     public ReleaseTagWorkflow(ProjectService projectService,
                               ProjectSettingsResolver settingsResolver,
                               CredentialService credentialService,
                               GitService gitService,
                               TagSequenceStore tagSequenceStore,
-                              RegistryRepository registryRepository) {
+                              RegistryRepository registryRepository,
+                              CicdProperties properties) {
         this.projectService = projectService;
         this.settingsResolver = settingsResolver;
         this.credentialService = credentialService;
         this.gitService = gitService;
         this.tagSequenceStore = tagSequenceStore;
         this.registryRepository = registryRepository;
+        this.properties = properties;
     }
 
     /**
@@ -73,7 +75,7 @@ public class ReleaseTagWorkflow {
             buildNo, project.getSlug(), project.getRepoUrl(), ref, settings.modulePath(), auth);
 
         // 唯一性以 DB 的 (project_id, pom_version, seq_day) 为准，不靠数 git tag
-        LocalDate today = LocalDate.now(TAG_ZONE);
+        LocalDate today = LocalDate.now(properties.tagZone());
         String day = DAY.format(today);
         int seq = tagSequenceStore.nextSeq(projectId, clone.pomVersion(), day);
         String tag = TagNameGenerator.tag(clone.pomVersion(), today, seq);

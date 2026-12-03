@@ -2,7 +2,6 @@ package com.local.cicd.pipeline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.local.cicd.common.CicdProperties;
 import com.local.cicd.exec.CommandResolver;
 import com.local.cicd.exec.ProcessCommandRunner;
 import com.local.cicd.exec.ToolProperties;
@@ -17,6 +16,7 @@ import com.local.cicd.registry.CredentialService;
 import com.local.cicd.registry.RegistryRepository;
 import com.local.cicd.support.AbstractIntegrationTest;
 import com.local.cicd.support.GitFixture;
+import com.local.cicd.support.TestProperties;
 import java.nio.file.Files;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,16 +43,17 @@ class ReleaseTagWorkflowIT extends AbstractIntegrationTest {
             new ProcessCommandRunner(),
             new CommandResolver(new ToolProperties(null, null, null)),
             new PomVersionReader(),
-            new CicdProperties(home, "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g="));
+            TestProperties.at(home));
     }
 
     @Test
     void clonesResolvesVersionAndCreatesTagTwice() throws Exception {
         try (GitFixture fixture = GitFixture.create("2.1.0")) {
-            GitService git = gitService(Files.createTempDirectory("wf-home-").toString());
+            String home = Files.createTempDirectory("wf-home-").toString();
+            GitService git = gitService(home);
             ReleaseTagWorkflow workflow = new ReleaseTagWorkflow(
                 projectService, settingsResolver, credentialService,
-                git, tagSequenceStore, registryRepository);
+                git, tagSequenceStore, registryRepository, TestProperties.at(home));
 
             long id = projectService.create(new ProjectRequest(
                 "Workflow Demo", fixture.remote.toString(), null, "main", null, null, null,

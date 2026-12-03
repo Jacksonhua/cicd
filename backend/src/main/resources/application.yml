@@ -15,10 +15,20 @@ spring:
     locations: classpath:db/migration/h2
   jackson:
     default-property-inclusion: non_null
+  mvc:
+    async:
+      request-timeout: -1
 
 cicd:
   home: ${CICD_HOME:./data}
   secret-key: ${CICD_SECRET_KEY:}
+  tag-timezone: ${CICD_TAG_TIMEZONE:Asia/Shanghai}
+  max-concurrent-builds: ${CICD_MAX_CONCURRENT_BUILDS:2}
+  log-retention-days: ${CICD_LOG_RETENTION_DAYS:30}
+  workspace-retention: ${CICD_WORKSPACE_RETENTION:5}
+  server-base-url: ${CICD_SERVER_BASE_URL:}
+  dispatch:
+    enabled: ${CICD_DISPATCH_ENABLED:true}
   tools:
     git: ${CICD_TOOLS_GIT:}
     mvn: ${CICD_TOOLS_MVN:}

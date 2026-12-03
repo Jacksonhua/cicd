@@ -47,8 +47,8 @@ CREATE TABLE deploy_record (
     image_ref        VARCHAR(500),
     status           VARCHAR(20),
     message          VARCHAR(4000),
-    config_snapshot  CLOB,
-    compose_snapshot CLOB,
+    config_snapshot  TEXT,
+    compose_snapshot TEXT,
     created_at       TIMESTAMP(6)  NOT NULL,
     CONSTRAINT fk_deploy_record_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE,
     CONSTRAINT fk_deploy_record_build FOREIGN KEY (build_id) REFERENCES build (id) ON DELETE SET NULL

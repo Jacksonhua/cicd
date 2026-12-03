@@ -1,14 +1,20 @@
 spring:
-  datasource:
-    url: jdbc:h2:mem:cicd_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
-    username: sa
-    password:
   jpa:
     hibernate:
-      ddl-auto: none
-  flyway:
-    enabled: true
-    locations: classpath:db/migration/h2
+      ddl-auto: validate
 cicd:
   home: ${java.io.tmpdir}/cicd-test
   secret-key: Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=
+  tag-timezone: Asia/Shanghai
+  max-concurrent-builds: 2
+  log-retention-days: 30
+  workspace-retention: 5
+  server-base-url: http://localhost:0
+  pipeline:
+    allow-missing-stages: true
+  dispatch:
+    enabled: false
+  tools:
+    git:
+    mvn:
+    docker:

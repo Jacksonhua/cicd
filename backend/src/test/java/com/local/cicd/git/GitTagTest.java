@@ -3,11 +3,11 @@ package com.local.cicd.git;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.local.cicd.common.CicdProperties;
 import com.local.cicd.exec.CommandResolver;
 import com.local.cicd.exec.ProcessCommandRunner;
 import com.local.cicd.exec.ToolProperties;
 import com.local.cicd.support.GitFixture;
+import com.local.cicd.support.TestProperties;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,13 +17,12 @@ import org.junit.jupiter.api.Test;
 
 class GitTagTest {
 
-    private static final String KEY = "Y2ljZC10ZXN0LWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g=";
     private static final String TAG = "v1.0.0-261201-01";
 
     private GitService service(Path home) {
         return new GitService(new ProcessCommandRunner(),
             new CommandResolver(new ToolProperties(null, null, null)),
-            new PomVersionReader(), new CicdProperties(home.toString(), KEY));
+            new PomVersionReader(), TestProperties.at(home));
     }
 
     private static String git(Path workDir, String... args) throws Exception {
