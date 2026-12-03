@@ -510,9 +510,11 @@
         {
           "id": 6,
           "name": "全局设置接口与 V3 迁移",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "f50ebac"
+          ],
+          "note": "V3 settings 单行表（双份 DDL + 守卫加表）；stored>defaults>常量三级合成；PUT 全量替换；非法 URL/时区 400"
         },
         {
           "id": 7,
