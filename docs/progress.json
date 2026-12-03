@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-03",
-  "currentMilestone": "M4（待开始）",
+  "currentMilestone": "M4（进行中）",
   "milestones": [
     {
       "id": "M1",
@@ -62,9 +62,17 @@
     {
       "id": "M4",
       "name": "镜像阶段",
-      "status": "planned",
+      "status": "wip",
       "taskCount": 6,
-      "summary": "Dockerfile 物化、docker build、login/push（stub 测试）"
+      "summary": "Dockerfile 物化、docker build、login/push（stub 测试）",
+      "tasks": [
+        { "id": 1, "name": "stdin 支持与 docker stub 夹具", "status": "done", "commits": ["60db054"], "note": "CommandSpec 增量加 stdin 组件（保留 maskText/describe/toString）；ProcessCommandRunner 显式接管并总是关闭 stdin；DockerStub 双脚本夹具" },
+        { "id": 2, "name": "DockerService（探活/build/login/push）", "status": "planned", "commits": [], "note": "" },
+        { "id": 3, "name": "Dockerfile 物化（REPO/OVERRIDE）", "status": "planned", "commits": [], "note": "" },
+        { "id": 4, "name": "ImageStage（IMAGE 阶段）", "status": "planned", "commits": [], "note": "" },
+        { "id": 5, "name": "PushStage（PUSH 阶段）", "status": "planned", "commits": [], "note": "" },
+        { "id": 6, "name": "链路验收（IMAGE→PUSH）", "status": "planned", "commits": [], "note": "" }
+      ]
     },
     {
       "id": "M5",

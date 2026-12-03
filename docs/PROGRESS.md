@@ -2,14 +2,14 @@
 
 > 本文件由 `docs/progress.json` 生成，请勿手改。更新进度：编辑 JSON → 运行 `scripts/build-progress.ps1`（Windows）或 `python3 scripts/build-progress.py`（Linux/macOS）。
 
-最后更新：**2026-12-03** · 当前里程碑：**M4（待开始）** · 总进度：**30 / 58（52%）**
+最后更新：**2026-12-03** · 当前里程碑：**M4（进行中）** · 总进度：**31 / 58（53%）**
 
 | 里程碑 | 状态 | 任务 | 测试 | 内容 |
 |---|---|---|---|---|
 | M1 配置域 | 已完成 | 13 / 13 | 103 | 项目、变量（加密）、四种配置渲染、解析预览、凭证与镜像仓库 |
 | M2 执行层与 Git | 已完成 | 7 / 7 | — | 进程执行、git 镜像与克隆、pom 版本解析、tag 序号与推送 |
 | M3 构建内核 | 已完成 | 10 / 10 | 237 | 构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段 |
-| M4 镜像阶段 | 未开始 | 0 / 6 | — | Dockerfile 物化、docker build、login/push（stub 测试） |
+| M4 镜像阶段 | 进行中 | 1 / 6 | — | Dockerfile 物化、docker build、login/push（stub 测试） |
 | M5 部署阶段 | 未开始 | 0 / 7 | — | 配置落盘、compose 校验与启动、部署记录与历史镜像重部署 |
 | M6 Webhook 与运维 | 未开始 | 0 / 7 | — | 签名验签、投递去重、重推 tag、清理策略、全局设置 |
 | M7 前端与交付 | 未开始 | 0 / 8 | — | React 控制台、SSE 日志、单 jar 发布与 nginx |
@@ -58,6 +58,17 @@
 | 8 | BuildDispatcher（并发/互斥/恢复） | 已完成 | `e06ede9 ca43dff` | Semaphore 全局并发 + 项目互斥 + 启动恢复；补独立库隔离 daemon 串扰；drain() 存理论竞态待后续 |
 | 9 | CloneStage 与 MavenBuildStage | 已完成 | `d4bb5b0` | CLONE/BUILD 落地；ProcessCommandRunner 增量加 runKey 取消；GitServiceTest 匿名类适配 |
 | 10 | TagStage 与 HTTP 层 | 已完成 | `e773b45` | TAG/重推/HTTP+SSE；计划缺失的三个 HTTP 测试类按契约 §4 自编 |
+
+## M4 镜像阶段 任务明细
+
+| # | 任务 | 状态 | 提交 | 备注 |
+|---|---|---|---|---|
+| 1 | stdin 支持与 docker stub 夹具 | 已完成 | `60db054` | CommandSpec 增量加 stdin 组件（保留 maskText/describe/toString）；ProcessCommandRunner 显式接管并总是关闭 stdin；DockerStub 双脚本夹具 |
+| 2 | DockerService（探活/build/login/push） | 未开始 | `` |  |
+| 3 | Dockerfile 物化（REPO/OVERRIDE） | 未开始 | `` |  |
+| 4 | ImageStage（IMAGE 阶段） | 未开始 | `` |  |
+| 5 | PushStage（PUSH 阶段） | 未开始 | `` |  |
+| 6 | 链路验收（IMAGE→PUSH） | 未开始 | `` |  |
 
 ## 如何验证
 

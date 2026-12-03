@@ -60,14 +60,14 @@
     <h1>CI/CD 项目进度<small>SELF-HOSTED PIPELINE · MILESTONE BOARD</small></h1>
     <div class="meta">
       最后更新 <b>2026-12-03</b><br>
-      当前里程碑 <b>M4（待开始）</b><br>
-      完成度 <b>30 / 58</b>
+      当前里程碑 <b>M4（进行中）</b><br>
+      完成度 <b>31 / 58</b>
     </div>
   </div>
 
   <div class="overall">
-    <div class="line"><span>OVERALL</span><span>52%</span></div>
-    <div class="bar"><i style="width:52%"></i></div>
+    <div class="line"><span>OVERALL</span><span>53%</span></div>
+    <div class="bar"><i style="width:53%"></i></div>
   </div>
 
   <div class="msgrid">
@@ -86,10 +86,10 @@
         <p>构建状态机、调度、文件日志、SSE、CLONE/BUILD/TAG 三阶段</p>
         <footer><span>任务 <b>10 / 10</b></span><span>测试 <b>237</b></span></footer>
       </article>
-      <article class="ms planned">
-        <header><span class="id">M4</span><b>镜像阶段</b><span class="chip planned">未开始</span></header>
+      <article class="ms wip">
+        <header><span class="id">M4</span><b>镜像阶段</b><span class="chip wip">进行中</span></header>
         <p>Dockerfile 物化、docker build、login/push（stub 测试）</p>
-        <footer><span>任务 <b>0 / 6</b></span><span>测试 <b>—</b></span></footer>
+        <footer><span>任务 <b>1 / 6</b></span><span>测试 <b>—</b></span></footer>
       </article>
       <article class="ms planned">
         <header><span class="id">M5</span><b>部署阶段</b><span class="chip planned">未开始</span></header>
@@ -333,6 +333,54 @@
         <td>已完成</td>
         <td class="mono">e773b45</td>
         <td class="note">TAG/重推/HTTP+SSE；计划缺失的三个 HTTP 测试类按契约 §4 自编</td>
+      </tr>
+    </tbody>
+  </table>
+  <h2>M4 镜像阶段 任务明细</h2>
+  <table>
+    <thead><tr><th>#</th><th>任务</th><th>状态</th><th>提交</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td class="name">stdin 支持与 docker stub 夹具</td>
+        <td>已完成</td>
+        <td class="mono">60db054</td>
+        <td class="note">CommandSpec 增量加 stdin 组件（保留 maskText/describe/toString）；ProcessCommandRunner 显式接管并总是关闭 stdin；DockerStub 双脚本夹具</td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td class="name">DockerService（探活/build/login/push）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td class="name">Dockerfile 物化（REPO/OVERRIDE）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td class="name">ImageStage（IMAGE 阶段）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td class="name">PushStage（PUSH 阶段）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td class="name">链路验收（IMAGE→PUSH）</td>
+        <td>未开始</td>
+        <td class="mono"></td>
+        <td class="note"></td>
       </tr>
     </tbody>
   </table>
