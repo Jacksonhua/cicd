@@ -22,7 +22,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 
-@SpringBootTest(properties = "cicd.dispatch.enabled=true")
+@SpringBootTest(properties = {
+    "cicd.dispatch.enabled=true",
+    // 独立数据库名：本类启用 dispatch 后会有 daemon worker 线程在测试类结束后仍可能写库，
+    // 与其它测试类共享 jdbc:h2:mem:cicd 会造成偶发串扰。用独立库彻底隔离。
+    "spring.datasource.url=jdbc:h2:mem:cicd_dispatch;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1"
+})
 @Import(BuildDispatcherIT.FakePipelineConfig.class)
 class BuildDispatcherIT extends AbstractIntegrationTest {
 
