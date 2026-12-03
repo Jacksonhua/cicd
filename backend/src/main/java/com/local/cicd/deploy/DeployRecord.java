@@ -1,7 +1,9 @@
-package com.local.cicd.build;
+package com.local.cicd.deploy;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -31,8 +33,9 @@ public class DeployRecord {
     @Column(name = "image_ref", length = 500)
     private String imageRef;
 
-    @Column(length = 20)
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private DeployStatus status;
 
     @Column(length = 4000)
     private String message;
