@@ -398,9 +398,11 @@
         {
           "id": 1,
           "name": "占位符抽取 + compose 解析",
-          "status": "planned",
-          "commits": [],
-          "note": ""
+          "status": "done",
+          "commits": [
+            "3dfe566"
+          ],
+          "note": "抽取 PlaceholderTemplate，CustomTemplateRenderer 保留原 null 报错后委托；REPO 三候选顺序 + OVERRIDE 只替换 {{}}"
         },
         {
           "id": 2,
